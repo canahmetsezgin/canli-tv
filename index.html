@@ -227,21 +227,15 @@ var e,t,r="function"==typeof Symbol?Symbol:{},i=r.iterator||"@@iterator",n=r.toS
 const T=h=>`https://tv-${h}.medya.trt.com.tr/master.m3u8`,P=p=>`https://livetv.powerapp.com.tr/${p}/playlist.m3u8`;
 const HAZIR=[
 ['trt1','TRT 1','Ulusal',T('trt1')],
-['atv','ATV','Ulusal','','https://www.atv.com.tr/canli-yayin','','UCUVZ7T_kwkxDOGFcDlFI-hg'],
-['kanald','Kanal D','Ulusal','','https://www.kanald.com.tr/canli-yayin'],
-['star','Star TV','Ulusal','https://dygvideo.dygdigital.com/live/hls/startv4puhu?m3u8','https://www.startv.com.tr/canli-yayin','STAR','UCsFINj3y7SjBaeUxiSdRjlA'],
-['now','NOW','Ulusal','','https://www.nowtv.com.tr/canli-yayin','NOW TV','UCJe13zu6MyE6Oueac41KAqg'],
 ['kanal7','Kanal 7','Ulusal','https://kanal7-live.daioncdn.net/kanal7/kanal7.m3u8','','','UCcSTvyzpNjH__VgvDSArSEw'],
 ['beyaz','Beyaz TV','Ulusal','https://beyaztv-live.daioncdn.net/beyaztv/beyaztv.m3u8'],
 ['360','360','Ulusal','https://360tv-live.lg.mncdn.com/tv360_turkmedya/live.m3u8'],
-['teve2','tv2','Ulusal','','https://www.teve2.com.tr','teve2','UCFJBVnqU3i74W3HeIcGFmYQ'],
 ['trt2','TRT 2','Ulusal',T('trt2')],
 ['tv4','TV4','Ulusal','https://tv4-live.lg.mncdn.com/tv4_turkmedya/live.m3u8'],
 ['bikanal','Bi Kanal','Ulusal','https://bikanal-live.ercdn.net/bikanal/bikanal.m3u8'],
 ['meltemtv','Meltem TV','Ulusal','https://vhxyrsly.rocketcdn.com/meltemtv/playlist.m3u8'],
 ['cine1','Cine 1','Ulusal','https://canliyayin.cine1.com.tr/memfs/cbaef080-a742-4644-9e9e-2b9f6a5103c3.m3u8'],
 ['trthaber','TRT Haber','Haber',T('trthaber'),'','','UCBgTP2LOFVPmq15W-RH-WXA'],
-['cnnturk','CNN Türk','Haber','','https://www.cnnturk.com/canli-yayin','','UCV6zcRug6Hqp1UX_FdyUeBg'],
 ['halk','Halk TV','Haber','https://halktv-live.daioncdn.net/halktv/halktv.m3u8','https://halktv.com.tr','','UCf_ResXZzE-o18zACUEmyvQ'],
 ['tgrt','TGRT Haber','Haber','https://canli.tgrthaber.com/tgrt.m3u8','','','UCzgrZ-CndOoylh2_e72nSBQ'],
 ['24','24 TV','Haber','https://kanal24-live.lg.mncdn.com/kanal24_turkmedya/live.m3u8'],
@@ -286,7 +280,7 @@ const HAZIR=[
 const LOGO=Object.fromEntries('trt1:trt-1 tv4 trtspor2:trt-spor-yildiz flashhaber:flash-tv tjktv2:tjk-tv number1tv:nr1 semerkandtv:semerkand-tv ciftcitv:ciftci-tv dosttv:dost-tv show tv8 ulusal:ulusal-tv atv kanald:kanal-d star:star-tv now kanal7:kanal-7 beyaz:beyaz-tv 360 a2 trt2:trt-2 trthaber:trt-haber ntv cnnturk:cnn-turk haberturk ahaber:a-haber hglobal:haber-global tv100 halk:halk-tv tgrt:tgrt-haber 24 bht:bloomberg-ht ekoturk tbmm:tbmm-tv trtspor:trt-spor aspor:a-spor tjk:tjk-tv trtcocuk:trt-cocuk trtbelgesel:trt-belgesel trtmuzik:trt-muzik powerturk ptakustik:powerturk ptslow:powerturk pttaze:powerturk power:power-tv pdance:power-tv plove:power-tv diyanet:diyanet-tv trtturk:trt-turk trtavaz:trt-avaz trtkurdi:trt-kurdi trtarabi:trt-arabi trtworld:trt-world'.split(' ').map(x=>{const[a,b]=x.split(':');return['b:'+a,`https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/turkey/${b||a}-tr.png`]}));
 /* Kanalın kendi sunucusu izin verirse doğrudan oradan, vermezse resmî YouTube yayınından oynar */
 /* Yayınını yalnızca kendi oynatıcısında açan kanallar: resmî oynatıcı programın içinde gösterilir */
-const SITE={'b:cnnturk':'https://www.cnnturk.com/canli-yayin','b:atv':'https://www.atv.com.tr/canli-yayin','b:kanald':'https://www.kanald.com.tr/canli-yayin','b:now':'https://www.nowtv.com.tr/canli-yayin','b:star':'https://www.startv.com.tr/canli-yayin','b:teve2':'https://www.teve2.com.tr/canli-yayin'};
+const SITE={};
 const DENE={};
 const AKIS='https://raw.githubusercontent.com/erol-demirer/turkiye-epg/main/public/epg.xml.gz';
 
