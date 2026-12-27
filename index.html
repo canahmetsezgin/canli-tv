@@ -170,7 +170,7 @@ body.wide #info{align-content:center}body.wide #ctl{grid-column:1/-1;grid-row:3;
 
 <main id="panel">
   <div class="view" id="vList">
-    <div class="top"><input id="ara" class="f" type="search" placeholder="Kanal ya da program ara" aria-label="Kanal ya da program ara" autocomplete="off"><button class="b p" id="dAc">Dene</button></div>
+    <div class="top"><input id="ara" class="f" type="search" placeholder="Kanal ya da program ara" aria-label="Kanal ya da program ara" autocomplete="off"><button class="b p" id="eAc">+ Ekle</button><button class="b" id="dAc">Dene</button></div>
     <div class="chips" id="chips"></div>
     <div class="scr" id="list"></div>
   </div>
@@ -179,13 +179,15 @@ body.wide #info{align-content:center}body.wide #ctl{grid-column:1/-1;grid-row:3;
     <div class="scr" id="guide"></div>
   </div>
   <div class="view scr" id="vSet" hidden><div id="set">
-    <section><h2>IPTV listesi ekle</h2><p>Elindeki yasal M3U listesini bağlantı, dosya veya metin olarak ekle. Liste yalnızca bu cihazda saklanır.</p>
+    <section><h2>Dışarıdan liste yükle</h2><p>M3U listeni dosya, bağlantı ya da metin olarak ekle. Eklediklerin yalnızca bu cihazda saklanır ve kaynağı senin sorumluluğundadır.</p>
       <form id="fm"><input id="mName" class="f" placeholder="Liste adı (isteğe bağlı)" autocomplete="off">
       <input id="mUrl" class="f" type="url" inputmode="url" placeholder="https://… .m3u bağlantısı" autocomplete="off" aria-label="Liste bağlantısı">
-      <div class="two"><button class="b p">Bağlantıyı ekle</button><button type="button" class="b" id="mFileB">Dosya seç</button></div></form>
-      <input id="mFile" type="file" hidden>
+      <div class="two"><button type="button" class="b p" id="mFileB">Dosya seç</button><button class="b">Bağlantıyı yükle</button><button type="button" class="b" id="mPan">Kopyaladığımı yapıştır</button></div></form>
+      <input id="mFile" type="file" multiple hidden>
       <details style="margin-top:10px"><summary style="min-height:40px;cursor:pointer">Metin olarak yapıştır</summary><div class="stackf"><textarea id="mTxt" class="f" aria-label="Liste metni" placeholder="#EXTM3U&#10;#EXTINF:-1 group-title=&quot;Haber&quot;,Kanal adı&#10;https://…/yayin.m3u8"></textarea><button class="b" id="mTxtB">Metni ekle</button></div></details>
       <p class="st" id="mSt" role="status"></p><div id="lists"></div></section>
+    <section><h2>Tek kanal ekle</h2><form id="fk"><input id="kAd" class="f" placeholder="Kanal adı" autocomplete="off" aria-label="Kanal adı"><input id="kUrl" class="f" type="url" inputmode="url" placeholder="https://… .m3u8 yayın adresi" autocomplete="off" aria-label="Yayın adresi"><div class="two"><button class="b">Kanalı ekle</button></div></form><p class="st" id="kSt" role="status"></p></section>
+    <section><h2>Hazır kanallar</h2><p>Yalnızca kendi listeni görmek istersen programla gelen kanalları gizleyebilirsin.</p><button class="b" id="hzB"></button></section>
     <section><h2>Yayın akışı kaynağı</h2><p>Akış bilgisi hazır bir kaynaktan gelir. IPTV sağlayıcın ayrı bir XMLTV adresi verdiyse buraya yaz, ikisi birlikte kullanılır.</p>
       <form id="fe"><input id="eUrl" class="f" type="url" inputmode="url" placeholder="https://… .xml veya .xml.gz" autocomplete="off" aria-label="XMLTV adresi">
       <div class="two"><button class="b">Kaydet ve yenile</button></div></form><p class="st" id="eSt" role="status"></p></section>
@@ -210,7 +212,7 @@ body.wide #info{align-content:center}body.wide #ctl{grid-column:1/-1;grid-row:3;
   <div class="bar"><i id="dBar" style="width:0"></i></div>
   <p id="dOz" role="status"></p>
   <div id="dEk"><div><video playsinline muted></video><span></span></div><div><video playsinline muted></video><span></span></div><div id="dYt"><video playsinline muted></video><span></span></div></div>
-  <div class="two" id="dBit" hidden><button class="b p" id="dKop">Sonucu kopyala</button><button class="b" id="dYine">Yeniden dene</button></div>
+  <div class="two" id="dBit" hidden><button class="b p" id="dKop">Sonucu kopyala</button><button class="b" id="dYine">Yeniden dene</button><button class="b" id="dSil" hidden>Açılmayanları listemden sil</button></div>
   <div class="scr" id="dLis"></div>
 </section>
 <dialog id="dlg"></dialog>
@@ -410,7 +412,7 @@ const SAAT=36e5;let kapali=al('kapali3',{}),dog=al('dog',{}),acildi=al('acildi',
 const YERLI=!!document.createElement('video').canPlayType('application/vnd.apple.mpegurl');
 const siteden=c=>SITE[c.k]&&(c.k!=='b:star'||YERLI);
 const gizli=c=>c.k.startsWith('b:')&&!SITE[c.k]&&(!c.u&&!c.yt||Date.now()-(kapali[c.k]||0)<12*SAAT);
-function topla(){for(const k in kapali)if(Date.now()-kapali[k]>12*SAAT)delete kapali[k];kanallar=HAZIR.filter(c=>!gizli(c));for(const l of listeler)kanallar.push(...l.kanallar);
+function topla(){for(const k in kapali)if(Date.now()-kapali[k]>12*SAAT)delete kapali[k];kanallar=al('hazir',1)||!listeler.length?HAZIR.filter(c=>!gizli(c)):[];for(const l of listeler)kanallar.push(...l.kanallar);
  sira=new Map();kanallar.forEach((c,i)=>{c.no=i+1;if(!sira.has(c.k))sira.set(c.k,c)})}
 
 /* ---------- Oynatıcı ---------- */
@@ -484,7 +486,7 @@ let dTur=0,taraniyor=false;async function tara(){if(taraniyor||dTur||navigator.o
 setTimeout(()=>{if(Date.now()-al('tarama3',0)>12*SAAT)tara()},4000);
 /* ---------- Dene düğmesi: her kanalı gerçekten oynatıp sonucu listeler ---------- */
 const bekle=ms=>new Promise(r=>setTimeout(r,ms));
-async function dVideo(v,u){let x=await dVid(v,u,false);if(!x.ok&&YERLI&&!/^kod/.test(x.n))x=await dVid(v,u,true);return x}
+async function dVideo(v,u){if(location.protocol==='https:'&&/^http:/i.test(u))return{ok:false,n:'http adresi, tarayıcı açmaz'};let x=await dVid(v,u,false);if(!x.ok&&YERLI&&!/^kod/.test(x.n))x=await dVid(v,u,true);return x}
 function dVid(v,u,ters){return new Promise(r=>{let h=null,bas=null;const son=(ok,n)=>{clearTimeout(z);v.ontimeupdate=v.onerror=null;h?.destroy();h=null;v.pause();v.removeAttribute('src');v.load();r({ok,n})};
  let izin=true;const z=setTimeout(()=>son(false,izin?'yanıt yok':'telefon başlatmadı'),13000),cal=()=>v.play().catch(e=>{if(e.name==='NotAllowedError')izin=false}),yerli=()=>{v.src=u;cal()};
  v.muted=true;v.onerror=()=>{if(!h&&v.getAttribute('src'))son(false,'yayın kapalı')};v.ontimeupdate=()=>{bas??=v.currentTime;if(v.currentTime-bas>.4)son(true,'')};
@@ -497,11 +499,11 @@ async function dYt(c){const id=yayin[c.yt]?.id;if(!id)return{ok:false,n:'canlı 
   $('dYt').querySelector('iframe')?.remove();const f=document.createElement('iframe');f.allow='autoplay; encrypted-media';f.referrerPolicy='strict-origin-when-cross-origin';f.title='YouTube denemesi';
   f.src=`https://www.youtube.com/embed/${id}?enablejsapi=1&autoplay=1&mute=1&controls=0&playsinline=1&rel=0&hl=tr&origin=${encodeURIComponent(location.origin)}`;$('dYt').prepend(f);
   const q=dP={s:son,hazir:false};q.p=new YT.Player(f,{events:{onReady(){q.hazir=true;q.p.mute();q.p.playVideo()},onError(e){q.s?.(false,'YouTube kod '+e.data)}}})})}
-let dSon=[];
+let dSon=[],dListe=null;
 function dCiz(bitti,top){const a=dSon.filter(x=>x.ok),k=dSon.filter(x=>!x.ok),s=(x,c)=>`<div><span>${esc(x.c.ad)}</span><small class="${c}">${esc(x.n||'açılıyor')}</small></div>`;
  $('dBar').style.width=dSon.length/top*100+'%';$('dOz').textContent=`${dSon.length} / ${top} denendi · ${a.length} açılıyor · ${k.length} açılmıyor`;$('dBas').textContent=bitti?'Deneme bitti':'Kanallar deneniyor';
  $('dBit').hidden=!bitti;$('dEk').hidden=bitti;$('dLis').innerHTML=(k.length?`<h3>Açılmayanlar (${k.length})</h3>`+k.map(x=>s(x,'h')).join(''):'')+(a.length?`<h3>Açılanlar (${a.length})</h3>`+a.map(x=>s(x,'i')).join(''):'')}
-async function dBasla(){const no=dTur=Date.now(),dur=()=>dTur!==no,is=HAZIR.filter(c=>!SITE[c.k]&&(c.u||DENE[c.k]||c.yt)),yq=[],q=[];let acikHat=3;dSon=[];for(const c of is)(c.u||DENE[c.k]?q:yq).push(c);
+async function dBasla(){const no=dTur=Date.now(),dur=()=>dTur!==no,kendi=grup.startsWith('L:')?listeler.find(l=>l.id===grup.slice(2)):null,is=kendi?[...kendi.kanallar]:HAZIR.filter(c=>!SITE[c.k]&&(c.u||DENE[c.k]||c.yt)),yq=[],q=[];let acikHat=3;dSon=[];for(const c of is)(c.u||DENE[c.k]?q:yq).push(c);
  $('dene').hidden=false;yuvalar.forEach(y=>{y.dk=y.c;if(y.c)bosalt(y)});let kilit;navigator.wakeLock?.request('screen').then(k=>{kilit=k;if(dur())k.release()}).catch(()=>{});
  if(yayinSoz)await yayinSoz;dCiz(false,is.length);
  const ekle=x=>{if(dur())return;dSon.push(x);dCiz(false,is.length)},gorun=async()=>{while(document.hidden&&!dur())await bekle(500)};
@@ -510,11 +512,11 @@ async function dBasla(){const no=dTur=Date.now(),dur=()=>dTur!==no,is=HAZIR.filt
  const hat=async i=>{let c;while(!dur()&&(c=q.shift())){kutu[i].lastElementChild.textContent=c.ad;const x=await dene(()=>dVideo(kutu[i].firstElementChild,c.u||DENE[c.k]));if(!x.ok&&c.yt){c.dh=x.n;yq.push(c)}else ekle({c,...x})}acikHat--};
  const yt=async()=>{while(!dur()){const c=yq.shift();if(!c){if(!acikHat)return;await bekle(300);continue}kutu[2].lastElementChild.textContent=c.ad;const x=await dene(()=>dYt(c));ekle({c,...x,ytdan:1})}};
  await Promise.all([hat(0),hat(1),hat(2),yt()]);kilit?.release();if(dur())return;dTur=0;
- if(dSon.filter(x=>x.ok).length>=8){const t=Date.now();for(const x of dSon){const k=x.c.k;if(x.ok){delete kapali[k];if(x.ytdan){if(DENE[k])dog[k]=t}else{delete dog[k];acildi[k]=1}}else if(!x.b)kapali[k]=t}
+ dListe=kendi;$('dSil').hidden=!kendi||!dSon.some(x=>x.ok)||!dSon.some(x=>!x.ok);if(!kendi&&dSon.filter(x=>x.ok).length>=8){const t=Date.now();for(const x of dSon){const k=x.c.k;if(x.ok){delete kapali[k];if(x.ytdan){if(DENE[k])dog[k]=t}else{delete dog[k];acildi[k]=1}}else if(!x.b)kapali[k]=t}
   yaz('kapali3',kapali);yaz('dog',dog);yaz('acildi',acildi);yaz('tarama3',t)}
  topla();gizliCiz();listeCiz(true);dCiz(true,is.length)}
 function dBitir(){dTur=0;$('dene').hidden=true;$('dYt').querySelector('iframe')?.remove();dP=null;topla();listeCiz(true);yuvalar.forEach((y,i)=>{const c=y.dk;y.dk=null;if(c&&!y.c)oynat(sira.get(c.k)||kanallar[0],i)})}
-$('dAc').onclick=$('dYine').onclick=dBasla;$('dKap').onclick=dBitir;
+$('dAc').onclick=$('dYine').onclick=dBasla;$('dKap').onclick=dBitir;$('dSil').onclick=async()=>{const k=new Set(dSon.filter(x=>!x.ok).map(x=>x.c.k));dListe.kanallar=dListe.kanallar.filter(c=>!k.has(c.k));await listeKaydet();dBitir()};
 $('dKop').onclick=async()=>{const a=dSon.filter(x=>x.ok),k=dSon.filter(x=>!x.ok),m=`AÇILMAYAN (${k.length}): ${k.map(x=>`${x.c.ad} [${x.c.dh?x.c.dh+' / ':''}${x.n}]`).join(', ')}\n\nAÇILAN (${a.length}): ${a.map(x=>x.c.ad+(x.n?' ['+x.n+']':'')).join(', ')}`;
  try{await navigator.clipboard.writeText(m);$('dKop').textContent='Kopyalandı'}catch{const t=document.createElement('textarea');t.className='f';t.value=m;$('dLis').prepend(t);t.select()}setTimeout(()=>$('dKop').textContent='Sonucu kopyala',2500)};
 function sec(i){etkin=i;yuvalar.forEach((y,j)=>y.d.classList.toggle('on',j===i));sesAyar();bilgi();kalite();isaretle()}
@@ -547,15 +549,15 @@ function osd(c){if(kac>1||!c.u&&c.yt)return;const [s]=simdi(c);osdYaz(c.no,c.ad,
 const KALP='<svg viewBox="0 0 24 24"><path d="M12 20S4 15 4 9.200A4.200 4.200 0 0 1 12 7a4.200 4.200 0 0 1 8 2.200C20 15 12 20 12 20z"/></svg>';
 let suzulen=[],cizilen=0;
 function suz(){const q=kucuk($('ara').value.trim());return kanallar.filter(c=>{if(gizli(c))return false;
- if(gorunum==='F'&&!fav.has(c.k))return false;if(gorunum==='C'&&grup!=='Tümü'&&c.g!==grup)return false;
+ if(gorunum==='F'&&!fav.has(c.k))return false;if(gorunum==='C'&&grup!=='Tümü'&&(grup.startsWith('L:')?!c.k.startsWith(grup.slice(2)+':'):c.g!==grup))return false;
  if(!q)return true;if(kucuk(c.ad).includes(q)||String(c.no)===q)return true;const [s]=simdi(c);return !!s&&kucuk(s.t).includes(q)})}
 const harf=s=>s.replace(/[^\p{L}\p{N} ]/gu,'').split(/\s+/).filter(Boolean).slice(0,2).map(w=>/^\d/.test(w)?w.slice(0,3):w[0]).join('').toLocaleUpperCase('tr');
 const logo=c=>{const u=LOGO[c.k]||(/^https:\/\//i.test(c.l||'')?c.l:'');return `<span class="lg" data-h="${esc(harf(c.ad))}">${u?`<img loading="lazy" decoding="async" alt="" referrerpolicy="no-referrer" src="${esc(u)}">`:''}</span>`};
 document.addEventListener('error',e=>{if(e.target.matches?.('.lg img'))e.target.remove()},true);
 function satir(c){const [s,n]=simdi(c);return `<div class="row${yuvalar.some(y=>y.c===c)?' on':''}" data-k="${esc(c.k)}"><button class="go"><span class="n">${c.no}</span>${logo(c)}<span><strong>${esc(c.ad)}</strong>${s?`<small>${esc(s.t)}</small><div class="bar"><i style="width:${yuzde(s)}%"></i></div>`:n?`<small>${ss(n.a)} ${esc(n.t)}</small>`:`<small>${esc(c.g)}</small>`}</span></button><button class="fav${fav.has(c.k)?' on':''}" aria-pressed="${fav.has(c.k)}" aria-label="${esc(c.ad)} favori">${KALP}</button></div>`}
 function listeCiz(koru){const yer=koru?$('list').scrollTop:0,ad=koru?Math.max(cizilen,120):120;suzulen=suz();cizilen=Math.min(ad,suzulen.length);
- const gs=['Tümü',...new Set(kanallar.map(c=>c.g))];if(!gs.includes(grup))grup='Tümü';
- $('chips').hidden=gorunum==='F';$('chips').innerHTML=gs.slice(0,300).map(g=>`<button class="${g===grup?'on':''}" data-g="${esc(g)}">${esc(g)}</button>`).join('');
+ const gs=[...new Set(['Tümü',...listeler.map(l=>'L:'+l.id),...kanallar.map(c=>c.g)])];if(!gs.includes(grup))grup='Tümü';
+ $('chips').hidden=gorunum==='F';$('chips').innerHTML=gs.slice(0,300).map(g=>`<button class="${g===grup?'on':''}" data-g="${esc(g)}">${esc(g.startsWith('L:')?listeler.find(l=>l.id===g.slice(2)).ad:g)}</button>`).join('');
  $('list').innerHTML=suzulen.slice(0,cizilen).map(satir).join('')||(gorunum==='F'&&!$('ara').value?'<div class="empty"><b>Henüz favori yok</b>Kanalların yanındaki kalbe dokun, burada toplansınlar.</div>':'<div class="empty"><b>Sonuç yok</b>Başka bir ad dene.</div>');
  $('list').scrollTop=yer}
 $('list').onscroll=()=>{const l=$('list');if(cizilen<suzulen.length&&l.scrollTop+l.clientHeight>l.scrollHeight-600){const y=suzulen.slice(cizilen,cizilen+120);cizilen+=y.length;l.insertAdjacentHTML('beforeend',y.map(satir).join(''))}};
@@ -615,7 +617,15 @@ const durum=(t,k)=>{$('mSt').textContent=t;$('mSt').className='st '+(k||'')};
 async function listeEkle(t,ad,url){const eski=url&&listeler.find(l=>l.url===url),id=eski?.id||'l'+Date.now();ad=ad||eski?.ad||(url?new URL(url).hostname:'Listem '+(listeler.length+1));
  const r=m3uOku(t,ad,id);if(!r.kanallar.length)return durum('Bu içerikte oynatılabilir kanal bulunamadı. M3U biçiminde olduğundan emin ol.','bad');
  const l={id,ad,url,...r};eski?listeler.splice(listeler.indexOf(eski),1,l):listeler.push(l);await listeKaydet();
- durum(`${ad} eklendi: ${r.kanallar.length} kanal.`,'ok');$('fm').reset();$('mTxt').value='';if(l.epg)akisYukle()}
+ durum(`${ad} eklendi: ${r.kanallar.length} kanal.`,'ok');$('fm').reset();$('mTxt').value='';hzCiz();if(l.epg)akisYukle();grup='L:'+id;$('ara').value='';git('C');$('chips').scrollLeft=0}
+function hzCiz(){const a=al('hazir',1);$('hzB').textContent=a?'Hazır kanalları gizle':'Hazır kanalları göster'}
+$('hzB').onclick=()=>{if(al('hazir',1)&&!listeler.length)return durum('Önce kendi listeni ekle.','bad');yaz('hazir',al('hazir',1)?0:1);hzCiz();topla();grup='Tümü';git('C')};hzCiz();
+$('eAc').onclick=()=>{git('L');$('vSet').scrollTop=0};
+$('mPan').onclick=async()=>{let t='';try{t=(await navigator.clipboard.readText()).trim()}catch{return durum('Panoya erişilemedi. Metin alanını kullan.','bad')}
+ if(/^https?:\/\/\S+$/i.test(t))linkten(t,$('mName').value.trim());else if(t)listeEkle(t,$('mName').value.trim());else durum('Kopyalanmış bir şey yok.','bad')};
+$('fk').onsubmit=async e=>{e.preventDefault();const u=$('kUrl').value.trim(),ad=$('kAd').value.trim(),st=(t,k)=>{$('kSt').textContent=t;$('kSt').className='st '+k};let h;try{h=new URL(u)}catch{}
+ if(!h||!/^https?:$/.test(h.protocol))return st('Yayın adresini https:// ile başlayarak yaz.','bad');let l=listeler.find(l=>l.id==='tek');if(!l)listeler.push(l={id:'tek',ad:'Eklediklerim',kanallar:[],epg:''});
+ const k='tek:'+u;l.kanallar=l.kanallar.filter(c=>c.k!==k);l.kanallar.push({k,ad:ad||h.hostname,g:'Eklediklerim',u});await listeKaydet();$('fk').reset();hzCiz();st('');grup='L:tek';git('C');oynat(sira.get(k))};
 async function listeKaydet(){topla();listelerCiz();bilgi();await depo.yaz('listeler',listeler.map(l=>({...l,kanallar:l.kanallar.map(({k,ad,g,u,tid,e,l})=>({k,ad,g,u,tid,e,l}))})))}
 function gizliCiz(){const n=Object.keys(kapali).length;$('gz').hidden=!n;$('gzN').textContent=`${n} kanal açılmadığı için gizlendi. 12 saat sonra kendiliğinden geri gelir.`}
 $('gzB').onclick=()=>{kapali={};dog={};yaz('kapali3',kapali);yaz('dog',dog);topla();gizliCiz();git('C');tara()};
@@ -623,7 +633,7 @@ function listelerCiz(){$('lists').innerHTML=listeler.map(l=>`<div class="li"><di
 async function linkten(u,ad){durum('Liste indiriliyor');try{const r=await fetch(u);if(!r.ok)throw 0;await listeEkle(await r.text(),ad,u)}catch{durum(location.protocol==='https:'&&/^http:/i.test(u)?'Bağlantı http olduğu için tarayıcı indirmiyor. Listeyi dosya olarak indirip "Dosya seç" ile ekle.':'Liste bağlantıdan alınamadı. Sağlayıcın engelliyor olabilir. Listeyi dosya olarak indirip "Dosya seç" ile ekle.','bad')}}
 $('fm').onsubmit=e=>{e.preventDefault();const u=$('mUrl').value.trim();if(!/^https?:\/\//i.test(u))return durum('Önce liste bağlantısını yaz.','bad');linkten(u,$('mName').value.trim())};
 $('mFileB').onclick=()=>$('mFile').click();
-$('mFile').onchange=async e=>{const f=e.target.files[0];if(f)await listeEkle(await f.text(),$('mName').value.trim()||f.name.replace(/\.[^.]+$/,''));e.target.value=''};
+$('mFile').onchange=async e=>{const fs=[...e.target.files],ad=$('mName').value.trim();for(const f of fs)await listeEkle(await f.text(),fs.length===1&&ad||f.name.replace(/(\.(m3u8?|txt))+$/i,''));e.target.value=''};
 $('mTxtB').onclick=()=>listeEkle($('mTxt').value,$('mName').value.trim());
 $('lists').onclick=async e=>{const {y,s}=e.target.dataset;if(y){const l=listeler.find(l=>l.id===y);linkten(l.url,l.ad)}
  if(s){if(e.target.dataset.emin){listeler=listeler.filter(l=>l.id!==s);await listeKaydet();durum('Liste silindi.','ok')}else{e.target.dataset.emin=1;e.target.textContent='Silinsin mi?'}}};
