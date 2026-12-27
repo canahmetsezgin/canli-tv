@@ -172,7 +172,6 @@ final class Oynatici: NSObject, ObservableObject, VLCMediaPlayerDelegate {
 
     var film: Bool { simdi?.film ?? false }
     var goruntuVar: Bool { vlc.hasVideoOut }
-    var goruntuVar: Bool { vlc.hasVideoOut }
     var sira: Int? { liste.firstIndex { $0.kanal.id == simdi?.kanal.id } }
 
     func canliAc(_ k: Kanal, liste: [Kanal]) {
