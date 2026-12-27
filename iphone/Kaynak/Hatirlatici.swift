@@ -34,7 +34,7 @@ final class Hatirlatici: NSObject, ObservableObject, UNUserNotificationCenterDel
             guard await izinAl() else { izinYok = true; return }
             let i = UNMutableNotificationContent()
             i.title = p.ad
-            i.body = "\(k.gorunenAd) · \(p.bas.formatted(date: .omitted, time: .shortened)) başlıyor"
+            i.body = "\(k.gorunenAd) · \(Metin.saat(p.bas)) başlıyor"
             i.sound = .default
             if let v = try? JSONEncoder().encode(k) { i.userInfo = ["kanal": v] }
             // Program başlamadan 5 dakika önce, daha az kaldıysa hemen.

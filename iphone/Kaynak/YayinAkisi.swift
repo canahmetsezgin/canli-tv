@@ -76,7 +76,7 @@ struct YayinAkisi: View {
         let suan = p.bas <= an && p.son > an
         let adres = arsiv(p)
         return HStack(spacing: 12) {
-            Text(p.bas.formatted(date: .omitted, time: .shortened)).font(.numara(20))
+            Text(Metin.saat(p.bas)).font(.numara(20))
                 .foregroundStyle(suan ? Renk.sari : Renk.soluk).frame(width: 54, alignment: .leading)
             VStack(alignment: .leading, spacing: 3) {
                 Text(p.ad).fontWeight(.semibold).foregroundStyle(p.son < an && adres == nil ? Renk.soluk : Renk.yazi)

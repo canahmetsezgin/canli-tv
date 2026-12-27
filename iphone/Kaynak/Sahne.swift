@@ -279,7 +279,7 @@ struct OynaticiMenusu: View {
             .pickerStyle(.menu)
             Menu {
                 if let u = oynatici.uyku {
-                    Button("Kapat (\(u.formatted(date: .omitted, time: .shortened)))", role: .destructive) { oynatici.uykuKur(nil) }
+                    Button("Kapat (\(Metin.saat(u)))", role: .destructive) { oynatici.uykuKur(nil) }
                 }
                 ForEach([15, 30, 45, 60, 90, 120], id: \.self) { d in Button("\(d) dakika") { oynatici.uykuKur(d) } }
             } label: { Label("Uyku zamanlayıcısı", systemImage: "moon.zzz") }
@@ -357,7 +357,7 @@ struct BilgiCubugu: View {
         if let y = oynatici.yedek { return "Yedek yayın: " + (depo.kaynak(y.kaynakKimligi)?.ad ?? y.ad) }
         let programlar = programlar(k)
         guard !programlar.isEmpty else { return k.grup }
-        return programlar.prefix(2).map { $0.bas.formatted(date: .omitted, time: .shortened) + " " + $0.ad }
+        return programlar.prefix(2).map { Metin.saat($0.bas) + " " + $0.ad }
             .joined(separator: " · ")
     }
 }

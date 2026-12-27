@@ -10,6 +10,9 @@ struct Indirme: Codable, Identifiable {
     var durum = Durum.bekliyor
     var oran = 0.0
     var boyut: Int64 = 0
+    /// Arka plan servisi çalışmazsa yalnızca uygulama açıkken indirilir.
+    var onPlanda: Bool?
+    var sorun: String?
 }
 
 /// Filmleri sırayla indirir; uygulama arka plandayken de sürer. Bütün çağrılar ana kuyrukta gelir.
@@ -20,6 +23,13 @@ final class Indirici: NSObject, ObservableObject, URLSessionDownloadDelegate {
         let a = URLSessionConfiguration.background(withIdentifier: "com.canahmetsezgin.canlitv.indirme")
         a.httpAdditionalHeaders = ["User-Agent": Yukleyici.userAgent]
         a.sessionSendsLaunchEvents = true
+        return URLSession(configuration: a, delegate: self, delegateQueue: .main)
+    }()
+
+    private lazy var onOturum: URLSession = {
+        let a = URLSessionConfiguration.default
+        a.httpAdditionalHeaders = ["User-Agent": Yukleyici.userAgent]
+        a.timeoutIntervalForResource = 6 * 3600
         return URLSession(configuration: a, delegate: self, delegateQueue: .main)
     }()
 
@@ -55,6 +65,7 @@ final class Indirici: NSObject, ObservableObject, URLSessionDownloadDelegate {
         if let i = liste.firstIndex(where: { $0.id == k.id }) {
             guard liste[i].durum == .hata else { return }
             liste[i].durum = .bekliyor
+            liste[i].onPlanda = nil
         } else {
             let uzanti = URL(string: k.adres)?.pathExtension ?? ""
             liste.append(Indirme(kanal: k, baslik: baslik, dizi: dizi,
@@ -65,7 +76,7 @@ final class Indirici: NSObject, ObservableObject, URLSessionDownloadDelegate {
     }
 
     func sil(_ i: Indirme) {
-        oturum.getAllTasks { isler in isler.first { $0.taskDescription == i.id }?.cancel() }
+        for o in [oturum, onOturum] { o.getAllTasks { isler in isler.first { $0.taskDescription == i.id }?.cancel() } }
         try? FileManager.default.removeItem(at: Disk.indirmeler.appendingPathComponent(i.dosya))
         liste.removeAll { $0.id == i.id }
         kaydet()
@@ -78,7 +89,8 @@ final class Indirici: NSObject, ObservableObject, URLSessionDownloadDelegate {
         guard let u = URL(string: liste[i].kanal.adres) else { liste[i].durum = .hata; kaydet(); siradaki(); return }
         liste[i].durum = .iniyor
         liste[i].oran = 0
-        let g = oturum.downloadTask(with: u)
+        liste[i].sorun = nil
+        let g = (liste[i].onPlanda == true ? onOturum : oturum).downloadTask(with: u)
         g.taskDescription = liste[i].id
         g.resume()
         kaydet()
@@ -110,11 +122,22 @@ final class Indirici: NSObject, ObservableObject, URLSessionDownloadDelegate {
             liste[i].boyut = ((try? hedef.resourceValues(forKeys: [.fileSizeKey]))?.fileSize).map(Int64.init) ?? 0
         } else {
             liste[i].durum = .hata
+            liste[i].sorun = "yanıt \(kod)"
         }
     }
 
     func urlSession(_ s: URLSession, task: URLSessionTask, didCompleteWithError hata: Error?) {
-        if let i = sira(task), liste[i].durum == .iniyor { liste[i].durum = .hata }
+        if let i = sira(task), liste[i].durum == .iniyor {
+            let kod = (hata as NSError?)?.code
+            liste[i].sorun = (hata as NSError?).map { "\($0.domain) \($0.code)" }
+            // Sunucuya hiç ulaşmadan düşen arka plan işi, uygulama açıkken yeniden denenir.
+            if liste[i].onPlanda != true, liste[i].oran == 0, kod != NSURLErrorCancelled {
+                liste[i].onPlanda = true
+                liste[i].durum = .bekliyor
+            } else {
+                liste[i].durum = .hata
+            }
+        }
         kaydet()
         siradaki()
     }

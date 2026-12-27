@@ -172,6 +172,15 @@ enum Metin {
         return String(decoding: veri, as: UTF8.self)
     }
 
+    private static let saatBicimi: DateFormatter = {
+        let b = DateFormatter()
+        b.locale = Locale(identifier: "tr_TR")
+        b.dateFormat = "HH:mm"
+        return b
+    }()
+
+    static func saat(_ d: Date) -> String { saatBicimi.string(from: d) }
+
     static func sure(_ saniye: Double) -> String {
         let s = Int(max(saniye, 0))
         return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)

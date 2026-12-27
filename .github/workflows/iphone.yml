@@ -43,11 +43,11 @@ jobs:
           set -o pipefail
           xcodebuild -workspace CanliTV.xcworkspace -scheme CanliTV -configuration Debug -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=$(uname -m) \
-            CODE_SIGNING_ALLOWED=NO build | grep -E "(error|warning): |BUILD (SUCC|FAIL)" | sort -u
+            CODE_SIGN_IDENTITY=- build | grep -E "(error|warning): |BUILD (SUCC|FAIL)" | sort -u
       - name: Simülatörde dene
         timeout-minutes: 25
         env:
-          EKRANLAR: canli benim liste listeici akis bolum oynat coklu cocuk
+          EKRANLAR: film cocuk canli akis kilit
         run: bash Test/goruntu.sh
       - name: iPhone için derle
         if: ${{ !cancelled() && contains(github.event.head_commit.message, '[ipa]') }}

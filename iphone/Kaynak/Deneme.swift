@@ -138,6 +138,7 @@ enum Deneme {
         let f2 = depo.icerik.tumFilmler[2]
         indirici.indir(f2, baslik: f2.ad, dizi: false)
         sina("film iner", await bekle(40) { indirici.bul(f2)?.durum == .bitti })
+        yaz("  indirme: \(indirici.bul(f2)?.durum.rawValue ?? "yok") önplan=\(indirici.bul(f2)?.onPlanda == true) sorun=\(indirici.bul(f2)?.sorun ?? "-")")
         sina("indirilen dosya tam", (indirici.bul(f2)?.boyut ?? 0) > 1_000_000 && indirici.yerelDosya(f2) != nil)
         o.filmAc(.init(kanal: f2, baslik: f2.ad, film: true))
         sina("indirilen film oynar", await bekle { o.durum == .oynuyor && o.zaman.toplam > 100 })
@@ -147,9 +148,9 @@ enum Deneme {
         o.canliAc(kanallar[2], liste: kanallar)
         _ = await bekle { o.durum == .oynuyor }
         o.kayitDegistir()
-        sina("kayıt başlar", o.kayitBasi != nil)
-        await uyu(8); o.kayitDegistir()
-        sina("kayıt dosyası", await bekle(6) { Kayit.hepsi().contains { $0.ad.hasPrefix(kanallar[2].ad) && $0.boyut > 20_000 } })
+        sina("kayıt başlar", await bekle(5) { o.kayitOnay } && o.kayitBasi != nil)
+        await uyu(9); o.kayitDegistir()
+        sina("kayıt durur ve adlandırılır", await bekle(8) { Kayit.hepsi().contains { $0.ad.hasPrefix(kanallar[2].ad) && $0.boyut > 20_000 } })
         yaz("  kayıtlar: " + Kayit.hepsi().map { "\($0.yol.lastPathComponent) \($0.boyut)" }.joined(separator: ", "))
         if let k = Kayit.hepsi().first {
             o.filmAc(.init(kanal: Kanal(kaynak: "kayit", ad: k.ad, grup: "", logo: nil, adres: k.yol.absoluteString), baslik: k.ad, film: true, arsiv: true))
@@ -202,6 +203,9 @@ enum Deneme {
         case "coklu":
             ekranlar?.coklu = .init(kanal: depo.icerik.tumCanli[0])
         case "bolum": gec(.dizi); ekranAc?(AnyView(DiziDetayi(dizi: depo.icerik.tumDiziler[0])))
+        case "kilit":
+            depo.ayar.cocukIzin = CocukModuSayfasi.onerilen(depo.icerikler[depo.kaynaklar[0].id]!.gruplar)
+            depo.ayar.cocukPin = "1234"; depo.ayar.cocukAcik = true; gec(.liste)
         case "cocuk": ekranAc?(AnyView(NavigationStack { CocukModuSayfasi() }))
         case "listeici": ekranAc?(AnyView(NavigationStack { ListeSayfasi(kaynak: depo.kaynaklar[0], gec: { _ in }, geri: {}) }))
         case "oynat":

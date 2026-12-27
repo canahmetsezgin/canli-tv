@@ -51,6 +51,7 @@ final class Oynatici: NSObject, ObservableObject, VLCMediaPlayerDelegate {
     private var uykuSayaci: Timer?
     private var denenenler = Set<String>()
     private var kayitAdi = ""
+    private(set) var kayitOnay = false
     private var arkaPlanda = false
     private var goruntuIzi: Int32 = -1
 
@@ -127,13 +128,24 @@ final class Oynatici: NSObject, ObservableObject, VLCMediaPlayerDelegate {
         if kayitBasi != nil { kayitDurdur(); return }
         guard let simdi, !film, durum == .oynuyor else { return }
         kayitAdi = simdi.baslik
-        if vlc.startRecording(atPath: Disk.kayitlar.path) { kayitBasi = Date() }
+        // VLC'nin dönüş değeri başarıyı göstermiyor; başladığını temsilci çağrısı bildirir.
+        _ = vlc.startRecording(atPath: Disk.kayitlar.path)
+        kayitBasi = Date()
+        kayitOnay = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
+            guard let self, self.kayitBasi != nil, !self.kayitOnay else { return }
+            self.kayitDurdur()
+        }
     }
 
     private func kayitDurdur() {
         guard kayitBasi != nil else { return }
         _ = vlc.stopRecording()
         kayitBasi = nil
+    }
+
+    func mediaPlayerStartedRecording(_ player: VLCMediaPlayer) {
+        DispatchQueue.main.async { self.kayitOnay = true }
     }
 
     func mediaPlayer(_ player: VLCMediaPlayer, recordingStoppedAtPath path: String) {

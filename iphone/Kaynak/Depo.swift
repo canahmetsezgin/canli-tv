@@ -29,6 +29,7 @@ final class Depo: ObservableObject {
     @Published private(set) var kapali = Set<String>()
 
     private(set) var kanallar: [String: [Kanal]] = [:]
+    private var kapaliDegisti = false
     private var yedekDizini: [String: [Kanal]] = [:]
     private var seciliKimlikler = Set<String>()
     private var duzenlemeNo = 0
@@ -208,10 +209,14 @@ final class Depo: ObservableObject {
     // MARK: Açılmayan kanallar ve yedek yayın
 
     func durumKaydet(_ k: Kanal, acik: Bool) {
-        if acik { if kapali.contains(k.id) { kapali.remove(k.id) } } else { kapali.insert(k.id) }
+        guard acik == kapali.contains(k.id) else { return }
+        if acik { kapali.remove(k.id) } else { kapali.insert(k.id) }
+        kapaliDegisti = true
     }
 
     func kapaliKaydet() {
+        guard kapaliDegisti else { return }
+        kapaliDegisti = false
         Disk.yaz(kapali, "kapali")
         if ayar.kapaliGizle { Task { await duzenle() } }
     }
