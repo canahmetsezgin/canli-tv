@@ -1,0 +1,43 @@
+name: iPhone uygulaması
+on:
+  push:
+    paths: ["iphone/**", ".github/workflows/iphone.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  derle:
+    runs-on: macos-15
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: iphone
+    steps:
+      - uses: actions/checkout@v4
+      - name: Liste okuyucuyu test et
+        run: |
+          swiftc Kaynak/Modeller.swift Kaynak/M3UOkuyucu.swift Kaynak/Yukleyici.swift Test/main.swift -o /tmp/test
+          /tmp/test
+      - name: Projeyi hazırla
+        run: |
+          which xcodegen || brew install xcodegen
+          which pod || brew install cocoapods
+          xcodegen generate
+          pod install
+      - name: Derle
+        run: |
+          set -o pipefail
+          xcodebuild -workspace CanliTV.xcworkspace -scheme CanliTV -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | tail -150
+      - name: IPA paketle
+        run: |
+          mkdir -p build/Payload
+          cp -R build/Build/Products/Release-iphoneos/CanliTV.app build/Payload/
+          test -d build/Payload/CanliTV.app/Frameworks/MobileVLCKit.framework
+          (cd build && zip -qry ../CanliTV.ipa Payload)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CanliTV-iPhone
+          path: iphone/CanliTV.ipa
+          if-no-files-found: error
