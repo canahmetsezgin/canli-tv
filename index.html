@@ -245,7 +245,6 @@ const HAZIR=[
 ['ntv','NTV','Haber','https://dygvideo.dygdigital.com/live/hls/ntv4puhu?m3u8'],
 ['bht','Bloomberg HT','Haber','https://ciner.daioncdn.net/bloomberght/bloomberght.m3u8'],
 ['ulke','Ülke TV','Haber','https://livetv.radyotvonline.net/kanal7live/ulketv/playlist.m3u8'],
-['tvnet','TVNET','Haber','https://tvnet-live.lg.mncdn.com/tvnet/tvnet/playlist.m3u8'],
 ['dha','DHA Canlı','Haber','https://603c568fccdf5.streamlock.net/live/dhaweb1_C5efC/playlist.m3u8'],
 ['halk','Halk TV','Haber','https://halktv-live.daioncdn.net/halktv/halktv.m3u8','https://halktv.com.tr','','UCf_ResXZzE-o18zACUEmyvQ'],
 ['tgrt','TGRT Haber','Haber','https://canli.tgrthaber.com/tgrt.m3u8','','','UCzgrZ-CndOoylh2_e72nSBQ'],
@@ -269,7 +268,6 @@ const HAZIR=[
 ['trtbelgesel','TRT Belgesel','Belgesel',T('trtbelgesel')],
 ['dmax','DMAX','Belgesel','https://dygvideo.dygdigital.com/live/hls/dmaxdai?m3u8'],
 ['trtgenc','TRT Genç','Belgesel',T('trtgenc')],
-['gzt','GZT','Belgesel','https://gzttv-live.lg.mncdn.com/gzttv/gzttv/playlist.m3u8'],
 ['trtmuzik','TRT Müzik','Müzik',T('trtmuzik')],
 ['kralpop','Kral Pop TV','Müzik','https://dogus.daioncdn.net/kralpoptv/kralpoptv.m3u8'],
 ['dreamturk','Dream Türk','Müzik','https://live.duhnet.tv/S2/HLS_LIVE/dreamturknp/playlist.m3u8'],
@@ -320,7 +318,7 @@ const depo={bel:{},db:new Promise(r=>{try{const q=indexedDB.open('canlitv',1);q.
 let listeler=[],kanallar=[],sira=new Map(),fav=new Set(al('fav',[])),grup='Tümü',gorunum='C',gun=0,ses=al('ses',1),sessiz=false,son=null,akis=new Map(),akisHal='Yayın akışı yükleniyor';
 const stage=$('stage'),yuvalar=[];let etkin=0,kac=1,otoSessiz=false;
 
-const SAAT=36e5;let kapali=al('kapali',{}),dog=al('dog',{}),acildi=al('acildi',{});
+const SAAT=36e5;let kapali=al('kapali3',{}),dog=al('dog',{}),acildi=al('acildi',{});
 /* iPhone ve iPad'in kendi HLS desteği: sunucu başka siteye izin vermese de oynatır */
 const YERLI=!!document.createElement('video').canPlayType('application/vnd.apple.mpegurl');
 const siteden=c=>SITE[c.k]&&(c.k!=='b:star'||YERLI);
@@ -339,7 +337,7 @@ function yuvaKur(){const d=document.createElement('div');d.className='slot';d.in
 function yukle(y){y.msg.className='msg load';y.msg.innerHTML='<div class="spin" role="status" aria-label="Yükleniyor"></div>';y.msg.hidden=false}
 let ytSoz;const ytApi=()=>ytSoz??=new Promise((r,x)=>{window.onYouTubeIframeAPIReady=()=>r(window.YT);const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{ytSoz=null;x()};document.head.append(s)});
 function kapat(y,kod){const c=y.c;bosYt(y);clearTimeout(y.zam);$('unm').hidden=true;const say=navigator.onLine!==false&&(!acildi[c.k]&&!kod||[2,5,100,101,150].includes(kod)||kod>=400&&kod<500);
- if(say){kapali[c.k]=Date.now();yaz('kapali',kapali)}
+ if(say){kapali[c.k]=Date.now();yaz('kapali3',kapali)}
  y.msg.className='msg';y.msg.innerHTML=`<p><b>${esc(c.ad)} şu an açılmıyor</b><br><small>${say?'Kanal yayını bu programa kapalı, listeden kaldırıldı.':'Birazdan yeniden dene.'}${kod?` (kod ${kod})`:''}</small></p>`;y.msg.hidden=false;
  if(y===yuvalar[etkin])bilgi();if(say&&gorunum!=='G'&&gorunum!=='L')listeCiz(true);gizliCiz()}
 function bosYt(y){y.yon=false;clearTimeout(y.ytz);try{y.yt?.stopVideo?.()}catch{}y.d.classList.remove('yt')}
@@ -394,9 +392,9 @@ async function adresDene(u){try{for(let i=0;i<2;i++){const r=await fetch(u,{sign
 let dTur=0,taraniyor=false;async function tara(){if(taraniyor||dTur||navigator.onLine===false)return;taraniyor=true;const is=HAZIR.filter(c=>(c.u||DENE[c.k])&&!SITE[c.k]&&!gizli(c)),kotu=[];let iyi=0;const q=[...is];
  await Promise.all([0,1,2].map(async()=>{let c;while(c=q.shift()){(await adresDene(c.u||DENE[c.k]))?iyi++:kotu.push(c)}}));taraniyor=false;
  if(iyi<8||document.hidden||dTur)return;/* bağlantı kötüyse hiçbir şey gizlenmez */
- yaz('tarama',Date.now());const acik=new Set(yuvalar.map(y=>y.c?.k));for(const c of kotu){if(c.yt)dog[c.k]=Date.now();else if(!acik.has(c.k))kapali[c.k]=Date.now()}
- yaz('dog',dog);yaz('kapali',kapali);topla();gizliCiz();if(gorunum==='C'||gorunum==='F')listeCiz(true);bilgi()}
-setTimeout(()=>{if(Date.now()-al('tarama',0)>12*SAAT)tara()},4000);
+ yaz('tarama3',Date.now());const acik=new Set(yuvalar.map(y=>y.c?.k));for(const c of kotu){if(c.yt)dog[c.k]=Date.now();else if(!acik.has(c.k))kapali[c.k]=Date.now()}
+ yaz('dog',dog);yaz('kapali3',kapali);topla();gizliCiz();if(gorunum==='C'||gorunum==='F')listeCiz(true);bilgi()}
+setTimeout(()=>{if(Date.now()-al('tarama3',0)>12*SAAT)tara()},4000);
 /* ---------- Dene düğmesi: her kanalı gerçekten oynatıp sonucu listeler ---------- */
 const bekle=ms=>new Promise(r=>setTimeout(r,ms));
 async function dVideo(v,u){let x=await dVid(v,u,false);if(!x.ok&&YERLI&&!/^kod/.test(x.n))x=await dVid(v,u,true);return x}
@@ -426,7 +424,7 @@ async function dBasla(){const no=dTur=Date.now(),dur=()=>dTur!==no,is=HAZIR.filt
  const yt=async()=>{while(!dur()){const c=yq.shift();if(!c){if(!acikHat)return;await bekle(300);continue}kutu[2].lastElementChild.textContent=c.ad;const x=await dene(()=>dYt(c));ekle({c,...x,ytdan:1})}};
  await Promise.all([hat(0),hat(1),yt()]);kilit?.release();if(dur())return;dTur=0;
  if(dSon.filter(x=>x.ok).length>=8){const t=Date.now();for(const x of dSon){const k=x.c.k;if(x.ok){delete kapali[k];if(x.ytdan){if(DENE[k])dog[k]=t}else{delete dog[k];acildi[k]=1}}else if(!x.b)kapali[k]=t}
-  yaz('kapali',kapali);yaz('dog',dog);yaz('acildi',acildi);yaz('tarama',t)}
+  yaz('kapali3',kapali);yaz('dog',dog);yaz('acildi',acildi);yaz('tarama3',t)}
  topla();gizliCiz();listeCiz(true);dCiz(true,is.length)}
 function dBitir(){dTur=0;$('dene').hidden=true;$('dYt').querySelector('iframe')?.remove();dP=null;topla();listeCiz(true);yuvalar.forEach((y,i)=>{const c=y.dk;y.dk=null;if(c&&!y.c)oynat(sira.get(c.k)||kanallar[0],i)})}
 $('dAc').onclick=$('dYine').onclick=dBasla;$('dKap').onclick=dBitir;
@@ -533,7 +531,7 @@ async function listeEkle(t,ad,url){const eski=url&&listeler.find(l=>l.url===url)
  durum(`${ad} eklendi: ${r.kanallar.length} kanal.`,'ok');$('fm').reset();$('mTxt').value='';if(l.epg)akisYukle()}
 async function listeKaydet(){topla();listelerCiz();bilgi();await depo.yaz('listeler',listeler.map(l=>({...l,kanallar:l.kanallar.map(({k,ad,g,u,tid,e,l})=>({k,ad,g,u,tid,e,l}))})))}
 function gizliCiz(){const n=Object.keys(kapali).length;$('gz').hidden=!n;$('gzN').textContent=`${n} kanal açılmadığı için gizlendi. 12 saat sonra kendiliğinden geri gelir.`}
-$('gzB').onclick=()=>{kapali={};dog={};yaz('kapali',kapali);yaz('dog',dog);topla();gizliCiz();git('C');tara()};
+$('gzB').onclick=()=>{kapali={};dog={};yaz('kapali3',kapali);yaz('dog',dog);topla();gizliCiz();git('C');tara()};
 function listelerCiz(){$('lists').innerHTML=listeler.map(l=>`<div class="li"><div><b>${esc(l.ad)}</b><small>${l.kanallar.length} kanal</small></div>${l.url?`<button class="b" data-y="${l.id}">Yenile</button>`:''}<button class="b" data-s="${l.id}">Sil</button></div>`).join('')}
 async function linkten(u,ad){durum('Liste indiriliyor');try{const r=await fetch(u);if(!r.ok)throw 0;await listeEkle(await r.text(),ad,u)}catch{durum(location.protocol==='https:'&&/^http:/i.test(u)?'Bağlantı http olduğu için tarayıcı indirmiyor. Listeyi dosya olarak indirip "Dosya seç" ile ekle.':'Liste bağlantıdan alınamadı. Sağlayıcın engelliyor olabilir. Listeyi dosya olarak indirip "Dosya seç" ile ekle.','bad')}}
 $('fm').onsubmit=e=>{e.preventDefault();const u=$('mUrl').value.trim();if(!/^https?:\/\//i.test(u))return durum('Önce liste bağlantısını yaz.','bad');linkten(u,$('mName').value.trim())};
