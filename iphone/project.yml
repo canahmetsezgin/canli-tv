@@ -29,6 +29,7 @@ targets:
         CFBundleLocalizations: [tr]
         UILaunchScreen: {}
         UIRequiresFullScreen: true
+        UIBackgroundModes: [audio]
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft

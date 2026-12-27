@@ -152,23 +152,28 @@ struct Cipler: View {
     }
 }
 
-/// Birden çok liste varken hangisinin gösterileceğini seçer.
+/// Birden çok liste varken hangisinin açık olduğunu gösterir ve değiştirir.
 struct ListeSecici: View {
     @EnvironmentObject private var depo: Depo
     var body: some View {
         if depo.kaynaklar.count > 1 {
             Menu {
-                Picker("Liste", selection: $depo.seciliListe) {
-                    Text("Tüm listeler").tag(String?.none)
+                Picker("Liste", selection: Binding(get: { depo.seciliListe }, set: { depo.seciliListe = $0 })) {
                     ForEach(depo.kaynaklar) { k in Text(k.ad).tag(String?.some(k.id)) }
+                    Text("Tüm listeler birlikte").tag(String?.none)
                 }
             } label: {
-                Text(depo.kaynaklar.first { $0.id == depo.seciliListe }?.ad ?? "Tüm listeler")
-                    .font(.subheadline.weight(.semibold)).lineLimit(1)
-                    .foregroundStyle(Renk.yazi)
-                    .padding(.horizontal, 12).frame(maxWidth: 130, minHeight: 46)
-                    .background(Renk.yuksek, in: RoundedRectangle(cornerRadius: 6))
+                HStack(spacing: 8) {
+                    Image(systemName: "rectangle.stack.fill").foregroundStyle(Renk.mavi)
+                    Text(depo.seciliListe.flatMap { depo.kaynak($0)?.ad } ?? "Tüm listeler birlikte")
+                        .font(.headline).foregroundStyle(Renk.yazi).lineLimit(1)
+                    Image(systemName: "chevron.down").font(.footnote.bold()).foregroundStyle(Renk.soluk)
+                    Spacer(minLength: 0)
+                }
+                .frame(minHeight: 34).contentShape(Rectangle())
             }
+            .padding(.horizontal, 14)
+            .accessibilityHint("Açık listeyi değiştirir")
         }
     }
 }

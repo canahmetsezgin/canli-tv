@@ -11,11 +11,20 @@ struct Kanal: Identifiable, Codable, Hashable, Aranabilir {
     var userAgent: String?
     var referer: String?
     let aramaAnahtari: String
+    /// Yayın akışındaki kimlik ve sunucunun sakladığı geçmiş gün sayısı.
+    var epgID: String?
+    var arsivGun: Int?
+    var arsivKalip: String?
+    /// Yalnızca Benim TV'm'deki kanallarda dolu olur.
+    var ozelAd: String?
+    var benimGrup: String?
 
+    var gorunenAd: String { ozelAd ?? ad }
     var kaynakKimligi: String { String(id.prefix { $0 != "|" }) }
 
     init(kaynak: String, ad: String, grup: String, logo: String?, adres: String,
-         userAgent: String? = nil, referer: String? = nil) {
+         userAgent: String? = nil, referer: String? = nil,
+         epgID: String? = nil, arsivGun: Int? = nil, arsivKalip: String? = nil) {
         self.id = kaynak + "|" + adres
         self.ad = ad
         self.grup = grup
@@ -24,6 +33,9 @@ struct Kanal: Identifiable, Codable, Hashable, Aranabilir {
         self.userAgent = userAgent
         self.referer = referer
         self.aramaAnahtari = Metin.sade(ad)
+        self.epgID = epgID
+        self.arsivGun = arsivGun
+        self.arsivKalip = arsivKalip
     }
 }
 
@@ -38,10 +50,62 @@ struct Kaynak: Identifiable, Codable, Hashable {
     var adres = ""
     var kullanici = ""
     var sifre = ""
-    /// 1.0 sürümünde yoktu; boşsa liste film ve dizilerle birlikte bir kez yeniden indirilir.
+    /// Eski sürümden kalan listeler bir kez yeniden indirilir.
     var surum: Int?
+    var epgAdresi: String?
+    var bitis: Date?
+    var enFazlaBaglanti: Int?
 
-    static let guncelSurum = 2
+    static let guncelSurum = 3
+}
+
+enum Boyut: String, Codable, CaseIterable, Identifiable {
+    case sigdir = "Sığdır", doldur = "Doldur", genis = "16:9", kare = "4:3"
+    var id: String { rawValue }
+}
+
+struct Ayarlar: Codable, Equatable {
+    /// Son açılan liste. Boşsa ilk liste açılır.
+    var acikListe: String?
+    var gizli: Set<String> = []
+    var favoriler: Set<String> = []
+    var boyut = Boyut.sigdir
+    var arkaPlanSes = true
+    var yedekYayin = true
+    var kapaliGizle = false
+    var cocukAcik = false
+    var cocukPin: String?
+    var cocukIzin: Set<String> = []
+
+    static let tumListeler = "tum"
+
+    init() {}
+
+    init(from d: Decoder) throws {
+        let k = try d.container(keyedBy: CodingKeys.self)
+        func al<T: Decodable>(_ a: CodingKeys, _ yoksa: T) -> T { ((try? k.decodeIfPresent(T.self, forKey: a)) ?? nil) ?? yoksa }
+        acikListe = (try? k.decodeIfPresent(String.self, forKey: .acikListe)) ?? nil
+        gizli = al(.gizli, [])
+        favoriler = al(.favoriler, [])
+        boyut = al(.boyut, .sigdir)
+        arkaPlanSes = al(.arkaPlanSes, true)
+        yedekYayin = al(.yedekYayin, true)
+        kapaliGizle = al(.kapaliGizle, false)
+        cocukAcik = al(.cocukAcik, false)
+        cocukPin = (try? k.decodeIfPresent(String.self, forKey: .cocukPin)) ?? nil
+        cocukIzin = al(.cocukIzin, [])
+    }
+}
+
+/// Bütün kişisel verinin tek dosyadaki kopyası.
+struct Yedek: Codable {
+    var surum = 1
+    var kaynaklar: [Kaynak]
+    var benimKanallar: [Kanal]
+    var izlenenler: [Izleme]
+    var ayarlar: Ayarlar
+    /// Dosyadan eklenen listeler yeniden indirilemez; içerikleri yedeğe girer.
+    var dosyaListeleri: [String: [Kanal]]
 }
 
 struct Program: Hashable {
@@ -68,7 +132,9 @@ enum BenimTv {
         let adlar = Dictionary(yeni.map { ($0.aramaAnahtari, $0) }, uniquingKeysWith: { ilk, _ in ilk })
         var gorulen = Set<String>()
         return secili.compactMap { k in
-            let sonuc = k.kaynakKimligi == kaynak ? (kimlikler[k.id] ?? adlar[k.aramaAnahtari] ?? k) : k
+            var sonuc = k.kaynakKimligi == kaynak ? (kimlikler[k.id] ?? adlar[k.aramaAnahtari] ?? k) : k
+            sonuc.ozelAd = k.ozelAd
+            sonuc.benimGrup = k.benimGrup
             return gorulen.insert(sonuc.id).inserted ? sonuc : nil
         }
     }

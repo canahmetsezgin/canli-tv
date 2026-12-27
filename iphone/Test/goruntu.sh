@@ -1,25 +1,31 @@
 #!/bin/bash
-# Uygulamayı simülatörde açar ve ekran görüntülerini günlüğe base64 olarak yazar.
+# Uygulamayı simülatörde açar, testleri çalıştırır, ekran görüntülerini günlüğe base64 olarak yazar.
 set -e
-xcodebuild -workspace CanliTV.xcworkspace -scheme CanliTV -configuration Debug -sdk iphonesimulator \
-  -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=$(uname -m) CODE_SIGNING_ALLOWED=NO build \
-  | grep -E "error|BUILD" | sort -u
+PAKET=com.canahmetsezgin.canlitv
+python3 Test/sunucu.py & SUNUCU=$!
+trap 'kill $SUNUCU' EXIT
 CIHAZ=$(xcrun simctl list devices available | grep -E "iPhone 1[67]( Pro)? \(" | head -1 | grep -oE "[0-9A-F-]{36}")
-xcrun simctl boot "$CIHAZ"
 xcrun simctl bootstatus "$CIHAZ" -b > /dev/null
 xcrun simctl install "$CIHAZ" build/Build/Products/Debug-iphonesimulator/CanliTV.app
-export SIMCTL_CHILD_DENEME_LISTE="$(cat Test/ornek.m3u)"
-cek() {
-  xcrun simctl terminate "$CIHAZ" com.canahmetsezgin.canlitv 2>/dev/null || true
-  SIMCTL_CHILD_DENEME_SEKME=$2 SIMCTL_CHILD_DENEME_CAL=$3 xcrun simctl launch "$CIHAZ" com.canahmetsezgin.canlitv
-  sleep "$4"
-  xcrun simctl io "$CIHAZ" screenshot "/tmp/$1.png" > /dev/null 2>&1
-  sips -Z 900 -s format jpeg -s formatOptions 55 "/tmp/$1.png" --out "/tmp/$1.jpg" > /dev/null
-  echo "GORUNTU $1 BASLA"; base64 -b 200 -i "/tmp/$1.jpg"; echo "GORUNTU $1 BITTI"
-}
-cek ilk 0 yok 20
-cek canli 1 canli 20
-cek film 2 yok 8
-cek dizi 3 yok 8
-cek liste 4 yok 8
-cek oynat 2 film 14
+ac() { SIMCTL_CHILD_DENEME=$1 xcrun simctl launch "$CIHAZ" $PAKET > /dev/null; }
+ac test
+GUNLUK="$(xcrun simctl get_app_container "$CIHAZ" $PAKET data)/Documents/deneme.txt"
+ARKA=0
+for i in $(seq 1 420); do
+  if [ $ARKA = 0 ] && grep -q ARKAPLAN "$GUNLUK" 2>/dev/null; then
+    ARKA=1; xcrun simctl launch "$CIHAZ" com.apple.Preferences > /dev/null; sleep 12
+    xcrun simctl launch "$CIHAZ" $PAKET > /dev/null
+  fi
+  grep -q BITTI "$GUNLUK" 2>/dev/null && break
+  sleep 1
+done
+echo "=== TEST SONUCU"; cat "$GUNLUK"; echo; echo "=== SON"
+xcrun simctl spawn "$CIHAZ" launchctl list | grep -c canlitv || echo "UYGULAMA KAPANMIS"
+ls -t ~/Library/Logs/DiagnosticReports/CanliTV* 2>/dev/null | head -1 | xargs -I{} head -c 6000 {} || true
+for g in $EKRANLAR; do
+  xcrun simctl terminate "$CIHAZ" $PAKET 2>/dev/null || true
+  ac "$g"; sleep 11
+  xcrun simctl io "$CIHAZ" screenshot "/tmp/$g.png" > /dev/null 2>&1
+  sips -Z 900 -s format jpeg -s formatOptions 55 "/tmp/$g.png" --out "/tmp/$g.jpg" > /dev/null
+  echo "GORUNTU $g BASLA"; base64 -b 200 -i "/tmp/$g.jpg"; echo "GORUNTU $g BITTI"
+done

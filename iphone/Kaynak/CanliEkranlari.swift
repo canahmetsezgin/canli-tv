@@ -8,7 +8,7 @@ struct Logo: View {
         AsyncImage(url: kanal.logo.flatMap { URL(string: $0) }) { resim in
             resim.resizable().scaledToFit()
         } placeholder: {
-            Text(kanal.ad.prefix(1).uppercased(with: Locale(identifier: "tr_TR")))
+            Text(kanal.gorunenAd.prefix(1).uppercased(with: Locale(identifier: "tr_TR")))
                 .font(.subheadline.bold()).foregroundStyle(Renk.yazi)
         }
         .padding(4)
@@ -45,7 +45,7 @@ struct KanalSatiri: View {
                         .lineLimit(1).minimumScaleFactor(0.5).frame(width: 38, alignment: .leading)
                     Logo(kanal: kanal)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(kanal.ad).font(.body.weight(.semibold)).foregroundStyle(Renk.yazi).lineLimit(1)
+                        Text(kanal.gorunenAd).font(.body.weight(.semibold)).foregroundStyle(Renk.yazi).lineLimit(1)
                         Text([kanal.grup, depo.listeAdi(kanal)].compactMap { $0 }.joined(separator: " · "))
                             .font(.subheadline).foregroundStyle(Renk.soluk).lineLimit(1)
                     }
@@ -73,22 +73,25 @@ struct KanalGezgini: View {
     @State private var arama = ""
     @State private var bulunan: [Kanal] = []
     @State private var kategori: String?
+    private static let sonAd = "Son izlenenler"
+
+    private var kategoriler: [String] {
+        (depo.sonIzlenenler.isEmpty ? [] : [Self.sonAd]) + depo.icerik.canli.map(\.ad)
+    }
 
     private var gosterilen: [Kanal] {
         if !arama.isEmpty { return bulunan }
         guard let kategori else { return depo.icerik.tumCanli }
+        if kategori == Self.sonAd { return depo.sonIzlenenler }
         return depo.icerik.canli.first { $0.ad == kategori }?.ogeler ?? []
     }
 
     var body: some View {
         let kanallar = gosterilen
         VStack(spacing: 10) {
-            HStack(spacing: 8) {
-                AramaKutusu(ipucu: "Kanal ara", metin: $arama)
-                ListeSecici()
-            }
-            .padding(.horizontal, 14)
-            if arama.isEmpty { Cipler(adlar: depo.icerik.canli.map(\.ad), secili: $kategori) }
+            ListeSecici()
+            AramaKutusu(ipucu: "Kanal ara", metin: $arama).padding(.horizontal, 14)
+            if arama.isEmpty { Cipler(adlar: kategoriler, secili: $kategori) }
             if kanallar.isEmpty {
                 Bos(baslik: "Kanal bulunamadı", aciklama: "Başka bir ad ya da kategori dene.")
                 Spacer()
@@ -186,8 +189,8 @@ struct BenimTvEkrani: View {
                                     oynatici.canliAc(k, liste: depo.benimKanallar)
                                 }
                             }
-                            .onMove { depo.benimTasi($0, $1) }
-                            .onDelete { depo.benimSil($0) }
+                            .onMove { depo.benimTasi(depo.benimKanallar, $0, $1) }
+                            .onDelete { s in depo.benimSil(s.map { depo.benimKanallar[$0] }) }
                         }
                         .listStyle(.plain).scrollContentBackground(.hidden)
                         .environment(\.editMode, $duzen)

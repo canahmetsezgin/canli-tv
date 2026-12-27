@@ -1,9 +1,22 @@
+import MediaPlayer
 import SwiftUI
 
-private struct VideoYuzeyi: UIViewRepresentable {
+struct VideoYuzeyi: UIViewRepresentable {
     let yuzey: UIView
     func makeUIView(context: Context) -> UIView { yuzey }
     func updateUIView(_ uiView: UIView, context: Context) {}
+}
+
+/// iPhone'un sistem sesi yalnızca bu görünümün içindeki sürgüyle değiştirilebiliyor.
+private struct SistemSesi: UIViewRepresentable {
+    static let gorunum = MPVolumeView(frame: CGRect(x: 0, y: 0, width: 80, height: 20))
+    func makeUIView(context: Context) -> UIView { Self.gorunum }
+    func updateUIView(_ uiView: UIView, context: Context) {}
+
+    static var duzey: Double {
+        get { Double(AVAudioSession.sharedInstance().outputVolume) }
+        set { gorunum.subviews.compactMap { $0 as? UISlider }.first?.value = Float(newValue) }
+    }
 }
 
 struct SimgeDugmesi: View {
@@ -29,24 +42,76 @@ struct Sahne: View {
     @EnvironmentObject private var depo: Depo
     let tam: Bool
     @State private var kontroller = true
+    @State private var hareket: Hareket?
+    @State private var gosterge: (simge: String, deger: Double)?
+
+    private enum Hareket { case yatay, ses(Double), parlaklik(Double) }
 
     var body: some View {
+        GeometryReader { g in sahne(g.size) }
+    }
+
+    /// Sağ yarıda ses, sol yarıda parlaklık, yana kaydırınca kanal değişir.
+    private func surukleme(_ alan: CGSize) -> some Gesture {
+        DragGesture(minimumDistance: 24).onChanged { h in
+            if hareket == nil {
+                if !tam || abs(h.translation.width) > abs(h.translation.height) { hareket = .yatay }
+                else if h.startLocation.x > alan.width / 2 { hareket = .ses(SistemSesi.duzey) }
+                else { hareket = .parlaklik(Double(UIScreen.main.brightness)) }
+            }
+            let fark = Double(-h.translation.height / max(alan.height * 0.8, 1))
+            switch hareket {
+            case .ses(let ilk):
+                let d = min(max(ilk + fark, 0), 1)
+                SistemSesi.duzey = d
+                gosterge = (d == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill", d)
+            case .parlaklik(let ilk):
+                let d = min(max(ilk + fark, 0), 1)
+                UIScreen.main.brightness = CGFloat(d)
+                gosterge = ("sun.max.fill", d)
+            default: break
+            }
+        }.onEnded { h in
+            if case .yatay = hareket, !oynatici.film, abs(h.translation.width) > 50,
+               abs(h.translation.width) > abs(h.translation.height) {
+                oynatici.gec(h.translation.width < 0 ? 1 : -1)
+                kontroller = true
+            }
+            hareket = nil
+            withAnimation(.easeOut(duration: 0.4)) { gosterge = nil }
+        }
+    }
+
+    private func sahne(_ alan: CGSize) -> some View {
         ZStack {
             Color.black.ignoresSafeArea(edges: tam ? .all : .top)
             VideoYuzeyi(yuzey: oynatici.yuzey).ignoresSafeArea(edges: tam ? .all : [])
             Color.clear.contentShape(Rectangle())
-                .onTapGesture { withAnimation(.easeOut(duration: 0.2)) { kontroller.toggle() } }
-                .gesture(DragGesture(minimumDistance: 50).onEnded { h in
-                    guard !oynatici.film, abs(h.translation.width) > abs(h.translation.height) else { return }
-                    oynatici.gec(h.translation.width < 0 ? 1 : -1)
-                    kontroller = true
-                })
+                .gesture(SpatialTapGesture(count: 2).onEnded { d in
+                    // Filmde sağa/sola çift dokunuş 10 saniye atlar, canlı yayında tam ekranı açıp kapatır.
+                    if oynatici.film { oynatici.atla(d.location.x > alan.width / 2 ? 10 : -10) }
+                    else if tam { oynatici.kucult() } else { oynatici.buyut() }
+                }.exclusively(before: TapGesture().onEnded {
+                    withAnimation(.easeOut(duration: 0.2)) { kontroller.toggle() }
+                }))
+                .simultaneousGesture(surukleme(alan))
+            SistemSesi().frame(width: 1, height: 1).opacity(0.02).allowsHitTesting(false).accessibilityHidden(true)
             durumGostergesi
+            if let gosterge {
+                HStack(spacing: 12) {
+                    Image(systemName: gosterge.simge)
+                    IlerlemeCubugu(oran: gosterge.deger, renk: Renk.sari).frame(width: 120)
+                }
+                .foregroundStyle(Renk.yazi).padding(16)
+                .background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 8))
+                .allowsHitTesting(false)
+            }
             if kontroller || oynatici.durum == .hata { ust }
             if kontroller, tam {
                 if oynatici.film { FilmKontrolleri(zaman: oynatici.zaman) } else { canliBilgi }
             }
         }
+        .onChange(of: alan) { _ in oynatici.boyutUygula() }
         .statusBarHidden(tam)
         .persistentSystemOverlays(tam && !kontroller ? .hidden : .automatic)
         .task(id: "\(kontroller)-\(oynatici.durum)-\(oynatici.simdi?.kanal.id ?? "")") {
@@ -82,6 +147,7 @@ struct Sahne: View {
                         .foregroundStyle(Renk.yazi).shadow(radius: 3)
                 }
                 Spacer()
+                if tam { OynaticiMenusu(zeminli: true) }
                 if !oynatici.film {
                     SimgeDugmesi(simge: tam ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
                                  etiket: tam ? "Küçült" : "Tam ekran", zeminli: true) {
@@ -178,6 +244,34 @@ private struct FilmKontrolleri: View {
     }
 }
 
+/// Görüntü boyutu, uyku zamanlayıcısı ve öteki seçenekler.
+struct OynaticiMenusu: View {
+    @EnvironmentObject private var oynatici: Oynatici
+    var zeminli = false
+
+    var body: some View {
+        Menu {
+            Picker(selection: $oynatici.boyut) {
+                ForEach(Boyut.allCases) { Text($0.rawValue).tag($0) }
+            } label: { Label("Görüntü boyutu", systemImage: "aspectratio") }
+            .pickerStyle(.menu)
+            Menu {
+                if let u = oynatici.uyku {
+                    Button("Kapat (\(u.formatted(date: .omitted, time: .shortened)))", role: .destructive) { oynatici.uykuKur(nil) }
+                }
+                ForEach([15, 30, 45, 60, 90, 120], id: \.self) { d in Button("\(d) dakika") { oynatici.uykuKur(d) } }
+            } label: { Label("Uyku zamanlayıcısı", systemImage: "moon.zzz") }
+        } label: {
+            Image(systemName: oynatici.uyku == nil ? "ellipsis.circle" : "moon.zzz.fill")
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(oynatici.uyku == nil ? Renk.yazi : Renk.sari)
+                .frame(width: 46, height: 46)
+                .background(zeminli ? Color.black.opacity(0.6) : .clear, in: RoundedRectangle(cornerRadius: 6))
+        }
+        .accessibilityLabel("Diğer seçenekler")
+    }
+}
+
 /// Ekranın altındaki numara, logo, program ve düğmeler.
 struct BilgiCubugu: View {
     @EnvironmentObject private var oynatici: Oynatici
@@ -210,6 +304,8 @@ struct BilgiCubugu: View {
                                  etiket: oynatici.sessiz ? "Sesi aç" : "Sesi kapat") { oynatici.sesDegistir() }
                     Spacer()
                     SimgeDugmesi(simge: "arrow.up.left.and.arrow.down.right", etiket: "Tam ekran") { oynatici.buyut() }
+                    Spacer()
+                    OynaticiMenusu()
                 }
             }
             .padding(.horizontal, 14).padding(.top, 10)

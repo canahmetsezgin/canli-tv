@@ -74,10 +74,15 @@ struct AnaEkran: View {
             oynatici.ilerlemeKaydet = { [weak depo] i in
                 Task { @MainActor in depo?.izlemeKaydet(i) }
             }
+            oynatici.kanalAcildi = { [weak depo] k in Task { @MainActor in depo?.kanalIzlendi(k) } }
+            oynatici.boyut = depo.ayar.boyut
+            oynatici.boyutDegisti = { [weak depo] b in Task { @MainActor in depo?.ayar.boyut = b } }
+            oynatici.arkaPlanSes = depo.ayar.arkaPlanSes
             #if DEBUG
-            Task { await gosterim() }
+            Task { await Deneme.calistir(depo, oynatici) { gec($0) } }
             #endif
         }
+        .onChange(of: depo.ayar.arkaPlanSes) { oynatici.arkaPlanSes = $0 }
         .onChange(of: evre) { yeni in
             if yeni == .background { arkaPlandaydi = true; oynatici.arkaPlan() }
             if yeni == .active, arkaPlandaydi { arkaPlandaydi = false; oynatici.onPlan() }
@@ -90,7 +95,7 @@ struct AnaEkran: View {
         case .canli: CanliEkrani { gec(.liste) }
         case .film: FilmlerEkrani { gec(.liste) }
         case .dizi: DizilerEkrani { gec(.liste) }
-        case .liste: ListelerEkrani()
+        case .liste: ListelerEkrani { gec($0) }
         }
     }
 
@@ -120,26 +125,4 @@ struct AnaEkran: View {
         .background(Renk.panel.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) { Renk.cizgi.frame(height: 1) }
     }
-
-    #if DEBUG
-    /// Yalnızca GitHub'daki ekran görüntüsü testi için; telefona kurulan sürümde yoktur.
-    private func gosterim() async {
-        let ortam = ProcessInfo.processInfo.environment
-        guard let metin = ortam["DENEME_LISTE"] else { return }
-        if depo.kaynaklar.isEmpty {
-            for ad in ["Birinci liste", "İkinci liste"] {
-                _ = await depo.ekle(Kaynak(ad: ad, tur: .dosya), dosya: Data(metin.utf8))
-            }
-            let k = depo.icerik.tumCanli
-            for i in [0, 3, 8, 5] where i < k.count { depo.benimDegistir(k[i]) }
-        }
-        if let s = ortam["DENEME_SEKME"].flatMap({ Int($0) }) { gec(Sekme.allCases[s]) }
-        if ortam["DENEME_CAL"] == "canli", let k = depo.benimKanallar.first {
-            oynatici.canliAc(k, liste: depo.benimKanallar)
-        }
-        if ortam["DENEME_CAL"] == "film", let k = depo.icerik.tumFilmler.first {
-            oynatici.filmAc(.init(kanal: k, baslik: k.ad, film: true))
-        }
-    }
-    #endif
 }

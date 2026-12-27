@@ -10,45 +10,52 @@ concurrency:
   cancel-in-progress: true
 jobs:
   derle:
-    strategy:
-      fail-fast: false
-      matrix:
-        mac: [macos-15, macos-26, macos-15-intel]
-    runs-on: ${{ matrix.mac }}
-    timeout-minutes: 50
+    runs-on: macos-15-intel
+    timeout-minutes: 80
     defaults:
       run:
         working-directory: iphone
     steps:
       - uses: actions/checkout@v4
-      - name: Liste okuyucuyu test et
+      - name: Birim testleri
         run: |
           swiftc Kaynak/Modeller.swift Kaynak/Icerik.swift Kaynak/M3UOkuyucu.swift Kaynak/Yukleyici.swift Test/main.swift -o /tmp/test
           /tmp/test
+      - uses: actions/cache@v4
+        with:
+          path: iphone/Pods
+          key: pods-${{ hashFiles('iphone/Podfile') }}
       - name: Projeyi hazırla
         run: |
           which xcodegen || brew install xcodegen
           which pod || brew install cocoapods
           xcodegen generate
           pod install
-      - name: Derle
+      - name: Simülatör için derle
+        run: |
+          set -o pipefail
+          xcodebuild -workspace CanliTV.xcworkspace -scheme CanliTV -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=$(uname -m) \
+            CODE_SIGNING_ALLOWED=NO build | grep -E "(error|warning): |BUILD (SUCC|FAIL)" | sort -u
+      - name: Simülatörde dene
+        timeout-minutes: 25
+        env:
+          EKRANLAR: benim canli film dizi liste oynat
+        run: bash Test/goruntu.sh
+      - name: iPhone için derle
+        if: ${{ !cancelled() && contains(github.event.head_commit.message, '[ipa]') }}
         run: |
           set -o pipefail
           xcodebuild -workspace CanliTV.xcworkspace -scheme CanliTV -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | grep -E "error|warning: .*Kaynak|BUILD" | sort -u
-      - name: IPA paketle
-        run: |
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build | grep -E "error: |BUILD (SUCC|FAIL)" | sort -u
           mkdir -p build/Payload
           cp -R build/Build/Products/Release-iphoneos/CanliTV.app build/Payload/
           test -d build/Payload/CanliTV.app/Frameworks/MobileVLCKit.framework
           (cd build && zip -qry ../CanliTV.ipa Payload)
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && contains(github.event.head_commit.message, '[ipa]') }}
         with:
-          name: CanliTV-iPhone-${{ matrix.mac }}
+          name: CanliTV-iPhone
           path: iphone/CanliTV.ipa
           if-no-files-found: error
-      - name: Simülatörde ekran görüntüsü al
-        continue-on-error: true
-        timeout-minutes: 20
-        run: bash Test/goruntu.sh

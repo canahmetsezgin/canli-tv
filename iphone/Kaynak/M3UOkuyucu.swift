@@ -1,6 +1,13 @@
 import Foundation
 
 enum M3UOkuyucu {
+    /// Listenin ilk satırında verilen yayın akışı adresi.
+    static func epgAdresi(_ metin: String) -> String? {
+        guard let ilk = metin.split(whereSeparator: \.isNewline).first.map(String.init), ilk.contains("#EXTM3U") else { return nil }
+        let adres = ozellik("x-tvg-url", ilk) ?? ozellik("url-tvg", ilk)
+        return adres?.split(separator: ",").first.map(String.init)
+    }
+
     static func oku(_ metin: String, kaynak: String) -> [Kanal] {
         var sonuc: [Kanal] = []
         var gorulen = Set<String>()
@@ -9,6 +16,9 @@ enum M3UOkuyucu {
         var logo: String?
         var ua: String?
         var ref: String?
+        var epg: String?
+        var gun: Int?
+        var kalip: String?
 
         for ham in metin.split(whereSeparator: \.isNewline) {
             let satir = ham.trimmingCharacters(in: CharacterSet(charactersIn: "\u{FEFF}").union(.whitespaces))
@@ -21,6 +31,9 @@ enum M3UOkuyucu {
                 logo = ozellik("tvg-logo", bilgi)
                 ua = ozellik("user-agent", bilgi) ?? ozellik("http-user-agent", bilgi)
                 ref = nil
+                epg = ozellik("tvg-id", bilgi)
+                kalip = ozellik("catchup-source", bilgi)
+                gun = (ozellik("catchup-days", bilgi) ?? ozellik("timeshift", bilgi)).flatMap { Int($0) }
             } else if satir.hasPrefix("#EXTGRP:") {
                 if grup == nil { grup = String(satir.dropFirst(8)).trimmingCharacters(in: .whitespaces) }
             } else if satir.hasPrefix("#EXTVLCOPT:") {
@@ -34,10 +47,11 @@ enum M3UOkuyucu {
                     // Aynı kategori virgül/noktalı virgülle birden çok yazılmışsa ilkini kullan.
                     let g = (grup ?? "").split(separator: ";").first.map(String.init) ?? ""
                     let kanal = Kanal(kaynak: kaynak, ad: ad ?? satir, grup: g.isEmpty ? "Diğer" : g,
-                                      logo: logo, adres: satir, userAgent: ua, referer: ref)
+                                      logo: logo, adres: satir, userAgent: ua, referer: ref,
+                                      epgID: epg, arsivGun: gun, arsivKalip: kalip)
                     if gorulen.insert(kanal.id).inserted { sonuc.append(kanal) }
                 }
-                ad = nil; grup = nil; logo = nil; ua = nil; ref = nil
+                ad = nil; grup = nil; logo = nil; ua = nil; ref = nil; epg = nil; gun = nil; kalip = nil
             }
         }
         return sonuc

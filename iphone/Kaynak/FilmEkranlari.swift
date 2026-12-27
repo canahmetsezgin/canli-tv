@@ -47,6 +47,7 @@ struct AfisGezgini<Oge: Afisli>: View {
     let ipucu: String
     let gruplar: [Grup<Oge>]
     let hepsi: [Oge]
+    let favoriler: [Oge]
     let devam: [Izleme]
     let devamEt: (Izleme) -> Void
     let ac: (Oge) -> Void
@@ -54,21 +55,23 @@ struct AfisGezgini<Oge: Afisli>: View {
     @State private var bulunan: [Oge] = []
     @State private var kategori: String?
 
+    private let favoriAd = "Favorilerim"
     private let sutunlar = [GridItem(.adaptive(minimum: 104, maximum: 170), spacing: 12, alignment: .top)]
+
+    private var tumGruplar: [Grup<Oge>] {
+        (favoriler.isEmpty ? [] : [Grup(ad: favoriAd, ogeler: favoriler)]) + gruplar
+    }
 
     var body: some View {
         VStack(spacing: 10) {
-            HStack(spacing: 8) {
-                AramaKutusu(ipucu: ipucu, metin: $arama)
-                ListeSecici()
-            }
-            .padding(.horizontal, 14)
-            if arama.isEmpty { Cipler(adlar: gruplar.map(\.ad), secili: $kategori) }
+            ListeSecici()
+            AramaKutusu(ipucu: ipucu, metin: $arama).padding(.horizontal, 14)
+            if arama.isEmpty { Cipler(adlar: tumGruplar.map(\.ad), secili: $kategori) }
             ScrollView {
                 if !arama.isEmpty {
                     if bulunan.isEmpty { Bos(baslik: "Sonuç yok", aciklama: "Başka bir ad dene.") } else { izgara(bulunan) }
                 } else if let kategori {
-                    izgara(gruplar.first { $0.ad == kategori }?.ogeler ?? [])
+                    izgara(tumGruplar.first { $0.ad == kategori }?.ogeler ?? [])
                 } else {
                     raflar
                 }
@@ -108,7 +111,7 @@ struct AfisGezgini<Oge: Afisli>: View {
                     .frame(height: 74)
                 }
             }
-            ForEach(gruplar) { g in
+            ForEach(tumGruplar) { g in
                 VStack(alignment: .leading, spacing: 8) {
                     Button { kategori = g.ad } label: {
                         HStack {
@@ -162,6 +165,7 @@ struct FilmlerEkrani: View {
             ListeYok(baslik: "Film yok", listeEkle: listeEkle)
         } else {
             AfisGezgini(ipucu: "Film ara", gruplar: depo.icerik.filmler, hepsi: depo.icerik.tumFilmler,
+                        favoriler: depo.favoriFilmler,
                         devam: depo.izlenenler.filter { !$0.dizi },
                         devamEt: { i in
                             oynatici.filmAc(.init(kanal: i.kanal, baslik: i.baslik, film: true), baslangic: i.saniye)
@@ -174,6 +178,8 @@ struct FilmlerEkrani: View {
 
 struct DetayBasligi: View {
     let ad: String, grup: String, resim: String?, ozet: String?
+    let favori: Bool
+    let favoriDegistir: () -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 14) {
@@ -181,6 +187,11 @@ struct DetayBasligi: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(ad).font(.title2.bold()).foregroundStyle(Renk.yazi)
                     Text(grup).font(.subheadline).foregroundStyle(Renk.soluk)
+                    Button(action: favoriDegistir) {
+                        Label(favori ? "Favorilerimde" : "Favorilere ekle", systemImage: favori ? "heart.fill" : "heart")
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(favori ? Renk.kirmizi : Renk.yazi)
+                            .frame(minHeight: 44)
+                    }
                 }
             }
             if let ozet { Text(ozet).foregroundStyle(Renk.yazi) }
@@ -199,7 +210,8 @@ struct FilmDetayi: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                DetayBasligi(ad: film.ad, grup: film.grup, resim: film.logo, ozet: ozet)
+                DetayBasligi(ad: film.ad, grup: film.grup, resim: film.logo, ozet: ozet,
+                             favori: depo.favoriMi(film)) { depo.favoriDegistir(film) }
                 HStack {
                     if let i = depo.izleme(film) {
                         Button("Devam et (\(Metin.sure(i.saniye)))") { oynat(i.saniye) }.buttonStyle(Dugme(ana: true))
@@ -237,6 +249,7 @@ struct DizilerEkrani: View {
             ListeYok(baslik: "Dizi yok", listeEkle: listeEkle)
         } else {
             AfisGezgini(ipucu: "Dizi ara", gruplar: depo.icerik.diziler, hepsi: depo.icerik.tumDiziler,
+                        favoriler: depo.favoriDiziler,
                         devam: depo.izlenenler.filter(\.dizi),
                         devamEt: { i in
                             oynatici.filmAc(.init(kanal: i.kanal, baslik: i.baslik, film: true, dizi: true),
@@ -264,7 +277,8 @@ struct DiziDetayi: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                DetayBasligi(ad: dizi.ad, grup: dizi.grup, resim: dizi.logo, ozet: ozet)
+                DetayBasligi(ad: dizi.ad, grup: dizi.grup, resim: dizi.logo, ozet: ozet,
+                             favori: depo.favoriMi(dizi)) { depo.favoriDegistir(dizi) }
                 if yukleniyor {
                     ProgressView().tint(Renk.sari).frame(maxWidth: .infinity).padding(30)
                 } else if let hata {

@@ -3,16 +3,19 @@ import Foundation
 enum Yukleyici {
     static let userAgent = "VLC/3.0.20 LibVLC/3.0.20"
 
-    static func yukle(_ k: Kaynak) async throws -> [Kanal] {
+    static func yukle(_ k: Kaynak) async throws -> (kaynak: Kaynak, kanallar: [Kanal]) {
         switch k.tur {
         case .link:
             guard let url = URL(string: k.adres) else { throw UygulamaHatasi("Liste linki geçersiz.") }
             let metin = Metin.coz(try await indir(url))
-            return try dogrula(M3UOkuyucu.oku(metin, kaynak: k.id))
+            var yeni = k
+            if yeni.epgAdresi == nil { yeni.epgAdresi = M3UOkuyucu.epgAdresi(metin) }
+            return (yeni, try dogrula(M3UOkuyucu.oku(metin, kaynak: k.id)))
         case .dosya:
             throw UygulamaHatasi("Dosyadan eklenen liste yenilenemez. Yeni dosyayı tekrar ekle.")
         case .xtream:
-            return try dogrula(try await xtream(k))
+            let s = try await xtream(k)
+            return (s.kaynak, try dogrula(s.kanallar))
         }
     }
 
@@ -70,12 +73,15 @@ enum Yukleyici {
         return json
     }
 
-    private static func xtream(_ k: Kaynak) async throws -> [Kanal] {
+    private static func xtream(_ k: Kaynak) async throws -> (kaynak: Kaynak, kanallar: [Kanal]) {
         let kok = sunucu(k.adres), kimlik = "\(kodla(k.kullanici))/\(kodla(k.sifre))"
         let giris = try await iste(k, nil) as? [String: Any]
         guard let bilgi = giris?["user_info"] as? [String: Any], yazi(bilgi["auth"]) != "0" else {
             throw UygulamaHatasi("Kullanıcı adı veya şifre hatalı.")
         }
+        var yeni = k
+        yeni.bitis = yazi(bilgi["exp_date"]).flatMap { Double($0) }.map { Date(timeIntervalSince1970: $0) }
+        yeni.enFazlaBaglanti = yazi(bilgi["max_connections"]).flatMap { Int($0) }
 
         func bolum(_ kategori: String, _ liste: String, _ no: String, _ resim: String,
                    _ adres: ([String: Any], String) -> String) async throws -> [Kanal] {
@@ -88,7 +94,9 @@ enum Yukleyici {
                 guard let id = yazi(y[no]), gorulen.insert(id).inserted else { return nil }
                 return Kanal(kaynak: k.id, ad: yazi(y["name"]) ?? id,
                              grup: yazi(y["category_id"]).flatMap { adlar[$0] } ?? "Diğer",
-                             logo: yazi(y[resim]), adres: adres(y, id))
+                             logo: yazi(y[resim]), adres: adres(y, id), epgID: yazi(y["epg_channel_id"]),
+                             arsivGun: yazi(y["tv_archive"]) == "1"
+                                ? yazi(y["tv_archive_duration"]).flatMap { Int($0) } ?? 1 : nil)
             }
         }
 
@@ -102,7 +110,7 @@ enum Yukleyici {
         let diziler = (try? await bolum("get_series_categories", "get_series", "series_id", "cover") { _, id in
             Icerikler.xtreamDizi + id
         }) ?? []
-        return canli + filmler + diziler
+        return (yeni, canli + filmler + diziler)
     }
 
     static func diziDetayi(_ k: Kaynak, no: String) async throws -> (ozet: String?, bolumler: [Bolum]) {

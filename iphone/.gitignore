@@ -5,5 +5,4 @@ Info.plist
 build/
 *.ipa
 *.m3u
-!Test/ornek.m3u
 *.m3u8

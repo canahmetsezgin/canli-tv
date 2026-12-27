@@ -26,6 +26,14 @@ struct Grup<Oge: Sendable>: Identifiable, Sendable {
     var ogeler: [Oge]
 }
 
+struct GrupBilgi: Identifiable, Sendable {
+    /// Gizleme ve çocuk modu ayarlarında saklanan kimlik.
+    let id: String
+    let ad: String
+    let tur: Icerikler.Tur
+    var sayi: Int
+}
+
 /// Tek bir kanal listesini canlı yayın, film ve dizi olarak ayırır.
 struct Icerikler: Sendable {
     var canli: [Grup<Kanal>] = []
@@ -34,11 +42,15 @@ struct Icerikler: Sendable {
     var tumCanli: [Kanal] = []
     var tumFilmler: [Kanal] = []
     var tumDiziler: [Dizi] = []
+    /// Gizlenenler dahil bütün kategoriler.
+    var gruplar: [GrupBilgi] = []
 
     static let xtreamDizi = "xtream-dizi://"
     private static let uzantilar: Set<String> = ["mp4", "mkv", "avi", "mov", "m4v", "wmv", "mpg", "mpeg", "flv", "webm"]
 
-    enum Tur { case canli, film, dizi }
+    enum Tur: String, CaseIterable, Sendable { case canli = "Canlı TV", film = "Filmler", dizi = "Diziler" }
+
+    static func grupKimligi(_ k: Kanal, _ t: Tur) -> String { k.kaynakKimligi + "|" + t.rawValue + "|" + k.grup }
 
     static func tur(_ k: Kanal) -> Tur {
         if k.adres.hasPrefix(xtreamDizi) { return .dizi }
@@ -70,11 +82,20 @@ struct Icerikler: Sendable {
         return nil
     }
 
-    static func hesapla(_ kanallar: [Kanal]) -> Icerikler {
+    /// `izinli` doluysa yalnızca o kategoriler kalır (çocuk modu).
+    static func hesapla(_ kanallar: [Kanal], gizli: Set<String> = [], izinli: Set<String>? = nil) -> Icerikler {
         var s = Icerikler()
         var sira: [String: Int] = [:]
+        var grupSirasi: [String: Int] = [:]
         for k in kanallar {
-            switch tur(k) {
+            let t = tur(k)
+            let g = grupKimligi(k, t)
+            if let i = grupSirasi[g] { s.gruplar[i].sayi += 1 } else {
+                grupSirasi[g] = s.gruplar.count
+                s.gruplar.append(GrupBilgi(id: g, ad: k.grup, tur: t, sayi: 1))
+            }
+            if gizli.contains(g) || izinli?.contains(g) == false { continue }
+            switch t {
             case .canli: s.tumCanli.append(k)
             case .film: s.tumFilmler.append(k)
             case .dizi:

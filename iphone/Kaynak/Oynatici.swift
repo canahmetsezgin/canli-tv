@@ -1,4 +1,5 @@
 import AVFoundation
+import MediaPlayer
 import MobileVLCKit
 import SwiftUI
 
@@ -23,16 +24,24 @@ final class Oynatici: NSObject, ObservableObject, VLCMediaPlayerDelegate {
     @Published private(set) var durum: Durum = .yukleniyor
     @Published private(set) var sessiz = false
     @Published var tamEkran = false
+    @Published private(set) var uyku: Date?
+    @Published var boyut = Boyut.sigdir { didSet { boyutUygula(); boyutDegisti?(boyut) } }
 
     let zaman = Zaman()
     let yuzey = UIView()
     var ilerlemeKaydet: ((Izleme) -> Void)?
+    var kanalAcildi: ((Kanal) -> Void)?
+    var boyutDegisti: ((Boyut) -> Void)?
+    var arkaPlanSes = true
 
     private let vlc = VLCMediaPlayer()
     private var deneme = 0
     private var zamanlayici: Timer?
     private var baslangic = 0.0
     private var sonKayit = 0.0
+    private var uykuSayaci: Timer?
+    private var arkaPlanda = false
+    private var goruntuIzi: Int32 = -1
 
     override init() {
         super.init()
@@ -40,14 +49,92 @@ final class Oynatici: NSObject, ObservableObject, VLCMediaPlayerDelegate {
         yuzey.isUserInteractionEnabled = false
         vlc.drawable = yuzey
         vlc.delegate = self
+        kumandaKur()
+    }
+
+    // MARK: Kilit ekranı ve kulaklık
+
+    private func kumandaKur() {
+        let m = MPRemoteCommandCenter.shared()
+        func bagla(_ k: MPRemoteCommand, _ is_: @escaping (Oynatici) -> Void) {
+            k.addTarget { [weak self] _ in
+                guard let self, self.simdi != nil else { return .noActionableNowPlayingItem }
+                is_(self)
+                return .success
+            }
+        }
+        bagla(m.playCommand) { if $0.durum == .duraklatildi { $0.duraklatDevam() } }
+        bagla(m.pauseCommand) { if $0.durum == .oynuyor { $0.duraklatDevam() } }
+        bagla(m.togglePlayPauseCommand) { $0.duraklatDevam() }
+        bagla(m.nextTrackCommand) { $0.gec(1) }
+        bagla(m.previousTrackCommand) { $0.gec(-1) }
+        m.changePlaybackPositionCommand.addTarget { [weak self] olay in
+            guard let self, self.film, let o = olay as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
+            self.git(o.positionTime)
+            return .success
+        }
+        NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil,
+                                               queue: .main) { [weak self] n in
+            // Telefon görüşmesi bitince yayına geri dön.
+            guard let self, self.simdi != nil, self.durum != .duraklatildi,
+                  (n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.ended.rawValue
+            else { return }
+            try? AVAudioSession.sharedInstance().setActive(true)
+            self.baslangic = self.film ? self.zaman.saniye : 0
+            self.baglan()
+        }
+    }
+
+    private func kumandaBilgisi() {
+        guard let simdi else { MPNowPlayingInfoCenter.default().nowPlayingInfo = nil; return }
+        var b: [String: Any] = [MPMediaItemPropertyTitle: simdi.baslik,
+                                MPMediaItemPropertyArtist: simdi.film ? "Canlı TV" : simdi.kanal.grup,
+                                MPNowPlayingInfoPropertyIsLiveStream: !simdi.film,
+                                MPNowPlayingInfoPropertyPlaybackRate: durum == .oynuyor ? 1.0 : 0.0]
+        if simdi.film, zaman.toplam > 0 {
+            b[MPMediaItemPropertyPlaybackDuration] = zaman.toplam
+            b[MPNowPlayingInfoPropertyElapsedPlaybackTime] = zaman.saniye
+        }
+        MPNowPlayingInfoCenter.default().nowPlayingInfo = b
+    }
+
+    // MARK: Uyku zamanlayıcısı
+
+    func uykuKur(_ dakika: Int?) {
+        uykuSayaci?.invalidate()
+        uyku = dakika.map { Date().addingTimeInterval(Double($0) * 60) }
+        guard let uyku else { return }
+        uykuSayaci = Timer.scheduledTimer(withTimeInterval: uyku.timeIntervalSinceNow, repeats: false) { [weak self] _ in
+            self?.uyku = nil
+            self?.kapat()
+        }
+    }
+
+    // MARK: Görüntü boyutu
+
+    func boyutUygula() {
+        func yaz(_ s: String?) -> UnsafeMutablePointer<CChar>? {
+            s.flatMap { UnsafeMutablePointer(mutating: ($0 as NSString).utf8String) }
+        }
+        let alan = yuzey.bounds.size
+        switch boyut {
+        case .sigdir: vlc.videoAspectRatio = nil; vlc.videoCropGeometry = nil
+        case .genis: vlc.videoCropGeometry = nil; vlc.videoAspectRatio = yaz("16:9")
+        case .kare: vlc.videoCropGeometry = nil; vlc.videoAspectRatio = yaz("4:3")
+        case .doldur:
+            vlc.videoAspectRatio = nil
+            if alan.width > 0, alan.height > 0 { vlc.videoCropGeometry = yaz("\(Int(alan.width)):\(Int(alan.height))") }
+        }
     }
 
     var film: Bool { simdi?.film ?? false }
+    var goruntuVar: Bool { vlc.hasVideoOut }
+    var goruntuVar: Bool { vlc.hasVideoOut }
     var sira: Int? { liste.firstIndex { $0.kanal.id == simdi?.kanal.id } }
 
     func canliAc(_ k: Kanal, liste: [Kanal]) {
-        ac(Is(kanal: k, baslik: k.ad, film: false),
-           liste: liste.map { Is(kanal: $0, baslik: $0.ad, film: false) })
+        ac(Is(kanal: k, baslik: k.gorunenAd, film: false),
+           liste: liste.map { Is(kanal: $0, baslik: $0.gorunenAd, film: false) })
     }
 
     func filmAc(_ i: Is, liste: [Is] = [], baslangic: Double = 0) {
@@ -64,6 +151,7 @@ final class Oynatici: NSObject, ObservableObject, VLCMediaPlayerDelegate {
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         try? AVAudioSession.sharedInstance().setActive(true)
         UIApplication.shared.isIdleTimerDisabled = true
+        if !i.film { kanalAcildi?(i.kanal) }
         baglan()
     }
 
@@ -75,6 +163,8 @@ final class Oynatici: NSObject, ObservableObject, VLCMediaPlayerDelegate {
         liste = []
         tamEkran = false
         UIApplication.shared.isIdleTimerDisabled = false
+        kumandaBilgisi()
+        uykuKur(nil)
         dondur(.portrait)
     }
 
@@ -91,8 +181,15 @@ final class Oynatici: NSObject, ObservableObject, VLCMediaPlayerDelegate {
     }
 
     func duraklatDevam() {
-        if durum == .oynuyor { vlc.pause(); durum = .duraklatildi; kaydet() }
-        else if durum == .duraklatildi { vlc.play(); durum = .oynuyor }
+        if durum == .oynuyor {
+            vlc.pause()
+            durum = .duraklatildi
+            kaydet()
+        } else if durum == .duraklatildi {
+            // Canlı yayında duraklatılan yer eskir; güncel yayına yeniden bağlanılır.
+            if film { vlc.play(); durum = .oynuyor } else { baglan() }
+        }
+        kumandaBilgisi()
     }
 
     func atla(_ saniye: Double) { git(zaman.saniye + saniye) }
@@ -147,14 +244,30 @@ final class Oynatici: NSObject, ObservableObject, VLCMediaPlayerDelegate {
 
     func arkaPlan() {
         guard simdi != nil else { return }
-        if film { if durum == .oynuyor { duraklatDevam() } } else {
+        if arkaPlanSes, durum == .oynuyor {
+            // Ekran görünmezken görüntü çözülemez; yalnızca ses sürer.
+            goruntuIzi = vlc.currentVideoTrackIndex
+            vlc.currentVideoTrackIndex = -1
+            arkaPlanda = true
+            kaydet()
+        } else if film {
+            if durum == .oynuyor { duraklatDevam() }
+        } else {
             zamanlayici?.invalidate()
             vlc.stop()
         }
     }
 
     func onPlan() {
-        guard simdi != nil, !film else { return }
+        guard simdi != nil else { return }
+        if arkaPlanda {
+            arkaPlanda = false
+            if durum == .oynuyor || durum == .duraklatildi, goruntuIzi != -1 {
+                vlc.currentVideoTrackIndex = goruntuIzi
+                return
+            }
+        }
+        guard !film else { return }
         deneme = 0
         baglan()
     }
@@ -234,10 +347,17 @@ final class Oynatici: NSObject, ObservableObject, VLCMediaPlayerDelegate {
                 self.deneme = 0
                 self.durum = .oynuyor
                 self.vlc.audio?.isMuted = self.sessiz
+                self.boyutUygula()
+                self.kumandaBilgisi()
+                if self.arkaPlanda { self.vlc.currentVideoTrackIndex = -1 }
             }
             guard self.film else { return }
             self.zaman.saniye = Double(self.vlc.time.intValue) / 1000
-            self.zaman.toplam = Double(self.vlc.media?.length.intValue ?? 0) / 1000
+            let toplam = Double(self.vlc.media?.length.intValue ?? 0) / 1000
+            if toplam != self.zaman.toplam {
+                self.zaman.toplam = toplam
+                self.kumandaBilgisi()
+            }
             if abs(self.zaman.saniye - self.sonKayit) > 20 { self.kaydet() }
         }
     }
