@@ -295,12 +295,14 @@ let ytSoz;const ytApi=()=>ytSoz??=new Promise((r,x)=>{window.onYouTubeIframeAPIR
 function siteKart(y,a){const c=y.c;bosYt(y);clearTimeout(y.zam);y.msg.className='msg';y.msg.innerHTML=`<p><b>${esc(c.ad)}</b><br><small>${a}</small></p>${c.s?'<a class="b p" target="_blank" rel="noopener noreferrer">Resmî yayında izle</a>':''}`;if(c.s)y.msg.querySelector('a').href=c.s;y.msg.hidden=false;if(y===yuvalar[etkin])bilgi()}
 function bosYt(y){try{y.yt?.destroy?.()}catch{}y.yt=null;y.fr?.remove();y.fr=null;y.d.classList.remove('yt')}
 /* YouTube, sayfanın gerçek bir adresten açılmasını ister; dosyadan açılınca çalışmaz */
-function ytOynat(y){const c=y.c,t=y.tok,ben=()=>y===yuvalar[etkin];
+let yayin={},yayinSoz=null;const yayinAl=()=>/^http/.test(location.protocol)?yayinSoz=fetch('yayin.json?'+Math.floor(Date.now()/6e5)).then(r=>r.json()).then(j=>{yayin=j}).catch(()=>{}):Promise.resolve();
+async function ytOynat(y,yedek){const c=y.c,t=y.tok;if(yayinSoz){await yayinSoz;if(t!==y.tok)return}const ben=()=>y===yuvalar[etkin];
  if(!/^https?:$/.test(location.protocol))return siteKart(y,'Bu kanal YouTube üzerinden oynuyor. Program internet adresinden açılınca burada izlenir.');
- y.v.pause();y.msg.hidden=true;y.d.classList.add('yt');const f=y.fr=document.createElement('iframe');f.title=c.ad+' canlı yayın';f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';f.allowFullscreen=true;f.referrerPolicy='strict-origin-when-cross-origin';
- f.src=`https://www.youtube.com/embed/live_stream?channel=${c.yt}&enablejsapi=1&autoplay=1&playsinline=1&rel=0&hl=tr&mute=${ben()&&!sessiz?0:1}&origin=${encodeURIComponent(location.origin)}`;y.d.insertBefore(f,y.tag);
+ const id=!yedek&&yayin[c.yt]?.id;
+ bosYt(y);y.v.pause();y.msg.hidden=true;y.d.classList.add('yt');const f=y.fr=document.createElement('iframe');f.title=c.ad+' canlı yayın';f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';f.allowFullscreen=true;f.referrerPolicy='strict-origin-when-cross-origin';
+ f.src=`https://www.youtube.com/embed/${id?id+'?':'live_stream?channel='+c.yt+'&'}enablejsapi=1&autoplay=1&playsinline=1&rel=0&hl=tr&mute=${ben()&&!sessiz?0:1}&origin=${encodeURIComponent(location.origin)}`;y.d.insertBefore(f,y.tag);if(ben())bilgi();
  ytApi().then(YT=>{if(t!==y.tok||y.fr!==f)return;const p=new YT.Player(f,{events:{onReady(){if(t!==y.tok)return;y.yt=p;sesAyar();p.playVideo()},
-  onError(){if(t===y.tok)siteKart(y,'YouTube yayını şu an kapalı ya da ülkende gösterilmiyor.')}}})}).catch(()=>{})}
+  onError(){if(t!==y.tok||y.fr!==f)return;if(id)ytOynat(y,true);else siteKart(y,'YouTube yayını şu an kapalı ya da ülkende gösterilmiyor.')}}})}).catch(()=>{})}
 function bosalt(y){y.tok++;bosYt(y);clearTimeout(y.zam);y.hls?.destroy();y.hls=null;y.v.pause();y.v.removeAttribute('src');y.v.load();y.c=null;y.tag.hidden=true}
 function bosMesaj(y){y.msg.className='msg';y.msg.innerHTML='<p>Bu ekrana kanal seç</p>';y.msg.hidden=false}
 function hata(y,tur){const c=y.c;if(!c||y.fr)return;clearTimeout(y.zam);y.hls?.destroy();y.hls=null;
@@ -457,7 +459,7 @@ setInterval(()=>{if(!document.hidden)tazele()},60000);
 {const g=new Date().getDate();let gg=g;setInterval(()=>{const y=new Date().getDate();if(y!==gg){gg=y;akisYukle()}},300000)}
 
 /* ---------- Açılış ---------- */
-(async()=>{sessiz=false;topla();$('eUrl').value=al('epg','');ekranSay([1,2,4].includes(al('kac',1))?al('kac',1):1);
+(async()=>{sessiz=false;topla();yayinAl();setInterval(yayinAl,18e5);$('eUrl').value=al('epg','');ekranSay([1,2,4].includes(al('kac',1))?al('kac',1):1);
  const once=al('ek',null);git('C');
  listeler=await depo.al('listeler')||[];if(listeler.length){topla();listeCiz();listelerCiz()}
  const L=once?.some(Boolean)?once.slice(0,kac):['b:trt1'];L.forEach((k,i)=>{const c=sira.get(k);if(c)oynat(c,i)});sec(0);
