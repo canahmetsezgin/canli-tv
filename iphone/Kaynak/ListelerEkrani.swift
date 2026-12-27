@@ -29,7 +29,7 @@ struct ListelerEkrani: View {
             .alert("Liste yenilenemedi", isPresented: Binding(
                 get: { depo.hata != nil && !ekleAcik }, set: { if !$0 { depo.hata = nil } }
             )) { Button("Tamam") {} } message: { Text(depo.hata ?? "") }
-            .confirmationDialog("Bu liste ve favorileri silinsin mi?", isPresented: Binding(
+            .confirmationDialog("Bu liste ve Benim TV'mdeki kanalları silinsin mi?", isPresented: Binding(
                 get: { silinecek != nil }, set: { if !$0 { silinecek = nil } }
             ), titleVisibility: .visible, presenting: silinecek) { k in
                 Button("Listeyi sil", role: .destructive) { depo.sil(k) }

@@ -1,21 +1,23 @@
-import Foundation
+import SwiftUI
 
 @MainActor
 final class Depo: ObservableObject {
     @Published private(set) var kaynaklar: [Kaynak] = []
     @Published private(set) var kategoriler: [Kategori] = []
-    @Published private(set) var favoriler: [Kanal] = []
+    @Published private(set) var benimKanallar: [Kanal] = []
     @Published private(set) var yuklenen: String?
     @Published var hata: String?
 
     private var kanallar: [String: [Kanal]] = [:]
+    private var kaynakKategorileri: [String: [Kategori]] = [:]
     private(set) var tumKanallar: [Kanal] = []
-    private var favoriKimlikleri = Set<String>()
+    private var seciliKimlikler = Set<String>()
 
     init() {
         kaynaklar = Disk.oku("kaynaklar") ?? []
-        favoriler = Disk.oku("favoriler") ?? []
-        favoriKimlikleri = Set(favoriler.map(\.id))
+        // Dosya adı 1.0 sürümünden kaldı; değişirse eski favoriler kaybolur.
+        benimKanallar = Disk.oku("favoriler") ?? []
+        seciliKimlikler = Set(benimKanallar.map(\.id))
         for k in kaynaklar { kanallar[k.id] = Disk.oku("liste-" + k.id) ?? [] }
         duzenle()
     }
@@ -40,6 +42,9 @@ final class Depo: ObservableObject {
             kanallar[k.id] = liste
             Disk.yaz(kaynaklar, "kaynaklar")
             Disk.yaz(liste, "liste-" + k.id)
+            benimKanallar = BenimTv.guncelle(benimKanallar, kaynak: k.id, yeni: liste)
+            seciliKimlikler = Set(benimKanallar.map(\.id))
+            Disk.yaz(benimKanallar, "favoriler")
             duzenle()
             return true
         } catch {
@@ -51,40 +56,71 @@ final class Depo: ObservableObject {
     func sil(_ k: Kaynak) {
         kaynaklar.removeAll { $0.id == k.id }
         kanallar[k.id] = nil
-        favoriler.removeAll { $0.id.hasPrefix(k.id + "|") }
-        favoriKimlikleri = Set(favoriler.map(\.id))
+        benimKanallar.removeAll { $0.id.hasPrefix(k.id + "|") }
+        seciliKimlikler = Set(benimKanallar.map(\.id))
         Disk.sil("liste-" + k.id)
         Disk.yaz(kaynaklar, "kaynaklar")
-        Disk.yaz(favoriler, "favoriler")
+        Disk.yaz(benimKanallar, "favoriler")
         duzenle()
     }
 
-    func favoriMi(_ k: Kanal) -> Bool { favoriKimlikleri.contains(k.id) }
+    func benimMi(_ k: Kanal) -> Bool { seciliKimlikler.contains(k.id) }
 
-    func favoriDegistir(_ k: Kanal) {
-        if favoriKimlikleri.remove(k.id) != nil {
-            favoriler.removeAll { $0.id == k.id }
+    func benimDegistir(_ k: Kanal) {
+        if seciliKimlikler.remove(k.id) != nil {
+            benimKanallar.removeAll { $0.id == k.id }
         } else {
-            favoriKimlikleri.insert(k.id)
-            favoriler.append(k)
+            seciliKimlikler.insert(k.id)
+            benimKanallar.append(k)
         }
-        Disk.yaz(favoriler, "favoriler")
+        Disk.yaz(benimKanallar, "favoriler")
     }
 
-    func favoriTasi(_ nereden: IndexSet, _ nereye: Int) {
-        favoriler.move(fromOffsets: nereden, toOffset: nereye)
-        Disk.yaz(favoriler, "favoriler")
+    func benimTasi(_ nereden: IndexSet, _ nereye: Int) {
+        benimKanallar.move(fromOffsets: nereden, toOffset: nereye)
+        Disk.yaz(benimKanallar, "favoriler")
+    }
+
+    func benimSil(_ sira: IndexSet) {
+        benimKanallar.remove(atOffsets: sira)
+        seciliKimlikler = Set(benimKanallar.map(\.id))
+        Disk.yaz(benimKanallar, "favoriler")
+    }
+
+    /// Birden çok liste varsa kanalın hangi listeden geldiğini verir.
+    func listeAdi(_ k: Kanal) -> String? {
+        guard kaynaklar.count > 1 else { return nil }
+        return kaynaklar.first { $0.id == k.kaynakKimligi }?.ad
+    }
+
+    func kategoriler(_ kaynak: String?) -> [Kategori] {
+        guard let kaynak else { return kategoriler }
+        return kaynakKategorileri[kaynak] ?? []
+    }
+
+    func ara(_ metin: String, kaynak: String?) async -> [Kanal] {
+        let aranan = Metin.sade(metin.trimmingCharacters(in: .whitespaces))
+        guard !aranan.isEmpty else { return [] }
+        let hepsi = kaynak.map { kanallar[$0] ?? [] } ?? tumKanallar
+        return await Task.detached {
+            Array(hepsi.lazy.filter { $0.aramaAnahtari.contains(aranan) }.prefix(300))
+        }.value
     }
 
     private func duzenle() {
         tumKanallar = kaynaklar.flatMap { kanallar[$0.id] ?? [] }
+        kategoriler = Self.grupla(tumKanallar)
+        kaynakKategorileri = kanallar.mapValues { Self.grupla($0) }
+    }
+
+    nonisolated private static func grupla(_ liste: [Kanal]) -> [Kategori] {
         var sira: [String] = []
         var gruplar: [String: [Kanal]] = [:]
-        for k in tumKanallar {
+        for k in liste {
             if gruplar[k.grup] == nil { sira.append(k.grup) }
             gruplar[k.grup, default: []].append(k)
         }
-        kategoriler = sira.map { Kategori(ad: $0, kanallar: gruplar[$0] ?? []) }
+        return sira.map { Kategori(ad: $0, kanallar: gruplar[$0] ?? []) }
     }
 }
 

@@ -10,6 +10,8 @@ struct Kanal: Identifiable, Codable, Hashable {
     var referer: String?
     let aramaAnahtari: String
 
+    var kaynakKimligi: String { String(id.prefix { $0 != "|" }) }
+
     init(kaynak: String, ad: String, grup: String, logo: String?, adres: String,
          userAgent: String? = nil, referer: String? = nil) {
         self.id = kaynak + "|" + adres
@@ -40,6 +42,24 @@ struct Kategori: Identifiable, Hashable {
     var id: String { ad }
     let ad: String
     let kanallar: [Kanal]
+}
+
+struct KategoriYolu: Hashable {
+    let kaynak: String?
+    let ad: String
+}
+
+enum BenimTv {
+    /// Liste yenilenince yayın adresleri değişebilir. Adresi kaybolan kanalı aynı adlı yenisiyle değiştirir.
+    static func guncelle(_ secili: [Kanal], kaynak: String, yeni: [Kanal]) -> [Kanal] {
+        let kimlikler = Dictionary(yeni.map { ($0.id, $0) }, uniquingKeysWith: { ilk, _ in ilk })
+        let adlar = Dictionary(yeni.map { ($0.aramaAnahtari, $0) }, uniquingKeysWith: { ilk, _ in ilk })
+        var gorulen = Set<String>()
+        return secili.compactMap { k in
+            let sonuc = k.kaynakKimligi == kaynak ? (kimlikler[k.id] ?? adlar[k.aramaAnahtari] ?? k) : k
+            return gorulen.insert(sonuc.id).inserted ? sonuc : nil
+        }
+    }
 }
 
 enum Metin {

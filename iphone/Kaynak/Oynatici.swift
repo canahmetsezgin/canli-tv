@@ -180,8 +180,9 @@ struct OynaticiEkrani: View {
                 dugme("xmark", "Kapat") { kapat() }
                 Text(model.kanal.ad).font(.headline).lineLimit(1)
                 Spacer()
-                dugme(depo.favoriMi(model.kanal) ? "star.fill" : "star", "Favori") {
-                    depo.favoriDegistir(model.kanal)
+                dugme(depo.benimMi(model.kanal) ? "checkmark.circle.fill" : "plus.circle",
+                      depo.benimMi(model.kanal) ? "Benim TV'mden çıkar" : "Benim TV'me ekle") {
+                    depo.benimDegistir(model.kanal)
                 }
                 dugme("rotate.right", "Ekranı döndür") {
                     dondur(yatayMi ? .portrait : .landscapeRight)
