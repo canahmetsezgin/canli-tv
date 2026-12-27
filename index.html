@@ -41,8 +41,8 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 .b{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:6px;background:var(--up);font-weight:600;text-decoration:none;color:var(--ink)}
 .b.p{background:var(--s);color:#17140a}
 .tag{position:absolute;left:8px;top:8px;background:#000b;padding:2px 8px;border-radius:4px;font-weight:600;font-size:14px;max-width:85%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#stage.uzun{aspect-ratio:auto;height:58dvh}.slot iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.slot.yt video{visibility:hidden}
-#stage:not([data-n="1"]) .yt iframe{top:30px;height:calc(100% - 30px)}#stage:not([data-n="1"]) .yt .tag{left:0;top:0;right:0;max-width:none;border-radius:0;height:30px;line-height:26px;background:var(--up)}#cSite{font-size:14px;min-height:40px;padding:0 10px}
+.slot iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.slot:not(.yt) iframe{visibility:hidden;pointer-events:none}.slot.yt video{visibility:hidden}
+#stage:not([data-n="1"]) .yt iframe{top:30px;height:calc(100% - 30px)}#stage:not([data-n="1"]) .yt .tag{left:0;top:0;right:0;max-width:none;border-radius:0;height:30px;line-height:26px;background:var(--up)}
 #stage[data-n="1"] .tag{display:none}
 #osd{position:absolute;left:0;right:0;bottom:0;padding:44px 18px 14px;background:linear-gradient(#0000,#000d);display:flex;gap:14px;align-items:flex-end;pointer-events:none;opacity:0;transition:opacity .25s;z-index:3}
 #osd.on{opacity:1}
@@ -50,6 +50,7 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 #osd span{display:block;font-weight:700;font-size:clamp(18px,2.2vw,28px);line-height:1.15}
 #osd small{font-size:clamp(14px,1.4vw,18px);color:#dfe3df}
 #unm{position:absolute;right:10px;top:calc(10px + env(safe-area-inset-top));z-index:4}
+#stage.dolu{position:fixed;inset:0;z-index:50;aspect-ratio:auto;height:100dvh;max-height:none}#kucult{display:none;position:absolute;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:5}#stage.dolu #kucult{display:inline-flex}
 :fullscreen#stage{aspect-ratio:auto;max-height:none;height:100%;padding:0}
 :fullscreen#stage[data-n="2"]{grid-template:1fr/1fr 1fr}
 
@@ -144,6 +145,7 @@ body.wide #info{align-content:center}body.wide #ctl{grid-column:1/-1;grid-row:3;
 <section id="stage" data-n="1" aria-label="Yayın ekranı">
   <div id="osd" aria-live="polite"><b></b><div><span></span><small></small></div></div>
   <button id="unm" class="b p" hidden>Sesi aç</button>
+  <button id="kucult" class="b">Küçült</button>
 </section>
 
 <section id="info">
@@ -158,7 +160,6 @@ body.wide #info{align-content:center}body.wide #ctl{grid-column:1/-1;grid-row:3;
     <input id="vol" type="range" min="0" max="1" step="0.05" aria-label="Ses düzeyi">
     <select id="q" aria-label="Görüntü kalitesi"><option value="-1">Otomatik</option></select>
     <button id="cPip" title="Küçük pencere" aria-label="Küçük pencere"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1"/><rect x="12" y="12" width="7" height="5" fill="currentColor"/></svg></button>
-    <a id="cSite" class="b" target="_blank" rel="noopener noreferrer" hidden>Açılmadı mı?</a>
     <button id="cFull" title="Tam ekran" aria-label="Tam ekran"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
   </div>
 </section>
@@ -184,6 +185,7 @@ body.wide #info{align-content:center}body.wide #ctl{grid-column:1/-1;grid-row:3;
     <section><h2>Yayın akışı kaynağı</h2><p>Akış bilgisi hazır bir kaynaktan gelir. IPTV sağlayıcın ayrı bir XMLTV adresi verdiyse buraya yaz, ikisi birlikte kullanılır.</p>
       <form id="fe"><input id="eUrl" class="f" type="url" inputmode="url" placeholder="https://… .xml veya .xml.gz" autocomplete="off" aria-label="XMLTV adresi">
       <div class="two"><button class="b">Kaydet ve yenile</button></div></form><p class="st" id="eSt" role="status"></p></section>
+    <section id="gz" hidden><h2>Gizlenen kanallar</h2><p id="gzN"></p><button class="b" id="gzB">Şimdi yeniden göster</button></section>
     <section><h2>Kumanda ve klavye</h2><div class="keysh">
       <span><kbd>↑</kbd> <kbd>↓</kbd></span><span>Kanal değiştir</span>
       <span><kbd>0</kbd>–<kbd>9</kbd></span><span>Kanal numarasını yaz</span>
@@ -216,7 +218,7 @@ const HAZIR=[
 ['atv','ATV','Ulusal','','https://www.atv.com.tr/canli-yayin','','UCUVZ7T_kwkxDOGFcDlFI-hg'],
 ['kanald','Kanal D','Ulusal','','https://www.kanald.com.tr/canli-yayin'],
 ['show','Show TV','Ulusal','','https://www.showtv.com.tr/canli-yayin','SHOW','UC9JMe_We017gYrRc7kZHgmg'],
-['star','Star TV','Ulusal','','https://www.startv.com.tr/canli-yayin','STAR','UCsFINj3y7SjBaeUxiSdRjlA'],
+['star','Star TV','Ulusal','https://dygvideo.dygdigital.com/live/hls/startv4puhu?m3u8','https://www.startv.com.tr/canli-yayin','STAR','UCsFINj3y7SjBaeUxiSdRjlA'],
 ['now','NOW','Ulusal','','https://www.nowtv.com.tr/canli-yayin','NOW TV','UCJe13zu6MyE6Oueac41KAqg'],
 ['tv8','TV8','Ulusal','','https://www.tv8.com.tr/canli-yayin'],
 ['kanal7','Kanal 7','Ulusal','https://kanal7-live.daioncdn.net/kanal7/kanal7.m3u8','','','UCcSTvyzpNjH__VgvDSArSEw'],
@@ -225,6 +227,10 @@ const HAZIR=[
 ['teve2','teve2','Ulusal','','https://www.teve2.com.tr','','UCFJBVnqU3i74W3HeIcGFmYQ'],
 ['a2','a2','Ulusal','','','','UCNcexIxh3KbJUQYeh9FeSUA'],
 ['trt2','TRT 2','Ulusal',T('trt2')],
+['tv4','TV4','Ulusal','https://tv4-live.lg.mncdn.com/tv4_turkmedya/live.m3u8'],
+['bikanal','Bi Kanal','Ulusal','https://bikanal-live.ercdn.net/bikanal/bikanal.m3u8'],
+['meltemtv','Meltem TV','Ulusal','https://vhxyrsly.rocketcdn.com/meltemtv/playlist.m3u8'],
+['cine1','Cine 1','Ulusal','https://canliyayin.cine1.com.tr/memfs/cbaef080-a742-4644-9e9e-2b9f6a5103c3.m3u8'],
 ['trthaber','TRT Haber','Haber',T('trthaber'),'','','UCBgTP2LOFVPmq15W-RH-WXA'],
 ['ntv','NTV','Haber','','https://www.ntv.com.tr/canli-yayin/ntv','','UC9TDTjbOjFB9jADmPhSAPsw'],
 ['cnnturk','CNN Türk','Haber','','https://www.cnnturk.com/canli-yayin','','UCV6zcRug6Hqp1UX_FdyUeBg'],
@@ -239,14 +245,22 @@ const HAZIR=[
 ['24','24 TV','Haber','https://kanal24-live.lg.mncdn.com/kanal24_turkmedya/live.m3u8'],
 ['bht','Bloomberg HT','Haber','','https://www.bloomberght.com/tv','','UCApLxl6oYQafxvykuoC2uxQ'],
 ['ekoturk','Ekotürk','Haber','https://cdn.ekoturk.net/hls/master.m3u8','','','UCAGVKxpAKwXMWdmcHbrvcwQ'],
+['ekol','Ekol TV','Haber','https://ekoltv-live.ercdn.net/ekoltv/ekoltv.m3u8'],
 ['tbmm','TBMM TV','Haber','https://meclistv-live.ercdn.net/meclistv/meclistv.m3u8'],
+['flashhaber','Flash Haber','Haber','https://b01c02nl.mediatriple.net/videoonlylive/mtyycglqauzjhlive/broadcast_67c053c48829f.smil/playlist.m3u8','','FLASH TV'],
+['ilketv','İlke TV','Haber','https://stream.ilketv.com.tr/hls/ilkecanli.m3u8'],
+['turkhaber','TürkHaber','Haber','https://edge.taksimbilisim.com/turkhaber/bant1/playlist.m3u8'],
+['finansturktv','Finans Türk TV','Haber','https://yayin30.haber100.com/live/finansturk/playlist.m3u8'],
 ['trtspor','TRT Spor','Spor',T('trtspor1')],
 ['aspor','A Spor','Spor','','https://www.aspor.com.tr','','UCJElRTCNEmLemgirqvsW63Q'],
 ['tjk','TJK TV','Spor','https://tjktv-live.tjk.org/tjktv.m3u8'],
+['trtspor2','TRT Spor Yıldız','Spor',T('trtspor2')],
+['tjktv2','TJK TV 2','Spor','https://tjktv-live.tjk.org/tjktv2/tjktv2.m3u8'],
 ['trtcocuk','TRT Çocuk','Çocuk',T('trtcocuk')],
 ['dcocuk','TRT Diyanet Çocuk','Çocuk',T('trtdiyanetcocuk'),'','Diyanet Cocuk'],
 ['eba','TRT EBA','Çocuk',T('e-okul01')],
 ['trtbelgesel','TRT Belgesel','Belgesel',T('trtbelgesel')],
+['dmax','DMAX','Belgesel','https://dygvideo.dygdigital.com/live/hls/dmaxdai?m3u8'],
 ['trtgenc','TRT Genç','Belgesel',T('trtgenc')],
 ['trtmuzik','TRT Müzik','Müzik',T('trtmuzik')],
 ['powerturk','PowerTürk TV','Müzik',P('powerturkTV/powerturkhd.smil')],
@@ -256,14 +270,79 @@ const HAZIR=[
 ['pttaze','PowerTürk Taptaze','Müzik',P('pturktaptaze/taptaze.smil')],
 ['pdance','Power Dance','Müzik',P('dance/dance.smil')],
 ['plove','Power Love','Müzik',P('plove/love.smil')],
+['number1tv','Number 1 TV','Müzik','https://b01c02nl.mediatriple.net/videoonlylive/mtkgeuihrlfwlive/broadcast_5c9e17cd59e8b.smil/playlist.m3u8'],
+['number1ask','Number 1 Aşk','Müzik','https://b01c02nl.mediatriple.net/videoonlylive/mtkgeuihrlfwlive/u_stream_5c9e18f9cea15_1/playlist.m3u8'],
+['number1damar','Number 1 Damar','Müzik','https://b01c02nl.mediatriple.net/videoonlylive/mtkgeuihrlfwlive/u_stream_5c9e198784bdc_1/playlist.m3u8'],
+['number1dance','Number 1 Dance','Müzik','https://b01c02nl.mediatriple.net/videoonlylive/mtkgeuihrlfwlive/u_stream_5c9e2aa8acf44_1/playlist.m3u8'],
 ['diyanet','Diyanet TV','Yaşam','https://eustr73.mediatriple.net/videoonlylive/mtikoimxnztxlive/broadcast_5e3bf95a47e07.smil/playlist.m3u8','','TRT DIYANET'],
+['tlc','TLC','Yaşam','https://dygvideo.dygdigital.com/live/hls/tlctvdai?m3u8'],
+['ciftcitv','Çiftçi TV','Yaşam','https://live.artidijitalmedya.com/artidijital_ciftcitv/ciftcitv/playlist.m3u8'],
+['semerkandtv','Semerkand TV','Yaşam','https://b01c02nl.mediatriple.net/videoonlylive/mtisvwurbfcyslive/broadcast_58d915bd40efc.smil/playlist.m3u8'],
+['dosttv','Dost TV','Yaşam','https://dost.stream.emsal.im/tv/live.m3u8'],
+['sat7turk','Sat7 Türk','Yaşam','https://live.artidijitalmedya.com/artidijital_sat7turk/sat7turk/playlist.m3u8'],
+['luystv','Luys TV','Yaşam','https://b01c02nl.mediatriple.net/videoonlylive/mtpayqrfkgirxelive/broadcast_5e91c5ac96898.smil/playlist.m3u8'],
+['y_kozatv','Koza TV','Yerel','https://live.artidijitalmedya.com/artidijital_kozatv/kozatv/chunks.m3u8'],
+['y_aksutv','Aksu TV','Yerel','https://live.artidijitalmedya.com/artidijital_aksutv/aksutv/playlist.m3u8'],
+['y_altastv','Altaş TV','Yerel','https://edge.taksimbilisim.com/altastv/bant1/playlist.m3u8'],
+['y_anadolunettv','Anadolu Net TV','Yerel','https://live.artidijitalmedya.com/artidijital_anadolunet/anadolunet/playlist.m3u8'],
+['y_atvalanya','ATV Alanya','Yerel','https://cdn-alanyatv.yayin.com.tr/alanyatv/alanyatv/playlist.m3u8'],
+['y_birtv','Bir TV','Yerel','https://edge.taksimbilisim.com/birtv/bant1/playlist.m3u8'],
+['y_brtvkarabuk','BRTV Karabük','Yerel','https://live.artidijitalmedya.com/artidijital_brtv/brtv/playlist.m3u8'],
+['y_bursaastv','Bursa AS TV','Yerel','https://live.artidijitalmedya.com/artidijital_astv/astv/playlist.m3u8'],
+['y_caytv','Çay TV','Yerel','https://edge.taksimbilisim.com/caytv/bant1/playlist.m3u8'],
+['y_denizpostasitv','Deniz Postası TV','Yerel','https://live.artidijitalmedya.com/artidijital_denizpostasi/denizpostasi/playlist.m3u8'],
+['y_diyartv','Diyar TV','Yerel','https://live.artidijitalmedya.com/artidijital_diyartv/diyartv/playlist.m3u8'],
+['y_edessatv','Edessa TV','Yerel','https://canli.edessatv.com/hls/stream.m3u8'],
+['y_ertvmalatya','Er TV Malatya','Yerel','https://live.artidijitalmedya.com/artidijital_ertv_new/ertv/playlist.m3u8'],
+['y_estveskisehir','ES TV Eskişehir','Yerel','https://live.artidijitalmedya.com/artidijital_estv/estv/playlist.m3u8'],
+['y_etvkayseri','ETV Kayseri','Yerel','https://live.artidijitalmedya.com/artidijital_etv/etv/playlist.m3u8'],
+['y_etvmanisa','ETV Manisa','Yerel','https://edge.taksimbilisim.com/manisaetv/bant1/playlist.m3u8'],
+['y_fortunatv','Fortuna TV','Yerel','https://edge.taksimbilisim.com/ftvturk/bant1/playlist.m3u8'],
+['y_guneydogutv','Güneydoğu TV','Yerel','https://edge.taksimbilisim.com/gtv/bant1/playlist.m3u8'],
+['y_haber61tv','Haber61 TV','Yerel','https://cdn-haber61tv.yayin.com.tr/haber61tv/smil:haber61tv.smil/index.m3u8'],
+['y_hunattv','Hunat TV','Yerel','https://live.artidijitalmedya.com/artidijital_hunattv/hunattv/playlist.m3u8'],
+['y_iceltv','İçel TV','Yerel','https://edge.taksimbilisim.com/iceltv/bant1/playlist.m3u8'],
+['y_kanal12','Kanal 12','Yerel','https://live.artidijitalmedya.com/artidijital_kanal12/kanal12/playlist.m3u8'],
+['y_kanal15','Kanal 15','Yerel','https://live.artidijitalmedya.com/artidijital_kanal15/kanal15/playlist.m3u8'],
+['y_kanal23','Kanal 23','Yerel','https://cdn-kanal23.yayin.com.tr/kanal23/index.m3u8'],
+['y_kanal26','Kanal 26','Yerel','https://live.artidijitalmedya.com/artidijital_kanal26/kanal26/playlist.m3u8'],
+['y_kanal32','Kanal 32','Yerel','https://edge.taksimbilisim.com/kanal32/bant1/playlist.m3u8'],
+['y_kanal58','Kanal 58','Yerel','https://live.artidijitalmedya.com/artidijital_kanal58/kanal58/playlist.m3u8'],
+['y_kanalfirat','Kanal Fırat','Yerel','https://live.artidijitalmedya.com/artidijital_kanalfirat/kanalfirat/playlist.m3u8'],
+['y_kanalv','Kanal V','Yerel','https://live.artidijitalmedya.com/artidijital_kanalv/kanalv/playlist.m3u8'],
+['y_kaytv','Kay TV','Yerel','https://live.artidijitalmedya.com/artidijital_kaytv/kaytv/playlist.m3u8'],
+['y_kentturktv','Kent Türk TV','Yerel','https://live.artidijitalmedya.com/artidijital_kentturktv/kentturktv/playlist.m3u8'],
+['y_kocaelitv','Kocaeli TV','Yerel','https://edge.taksimbilisim.com/kocaelitv/bant1/playlist.m3u8'],
+['y_konyaolaytv','Konya Olay TV','Yerel','https://live.artidijitalmedya.com/artidijital_konyaolaytv/konyaolaytv/playlist.m3u8'],
+['y_lifetv','Life TV','Yerel','https://live.artidijitalmedya.com/artidijital_lifetv/lifetv/playlist.m3u8'],
+['y_linetv','Line TV','Yerel','https://edge.taksimbilisim.com/linetv/bant1/playlist.m3u8'],
+['y_mavikaradeniz','Mavi Karadeniz','Yerel','https://live.artidijitalmedya.com/artidijital_mavikaradeniz/mavikaradeniz/playlist.m3u8'],
+['y_mercantv','Mercan TV','Yerel','https://live.artidijitalmedya.com/artidijital_mercantv/mercantv/playlist.m3u8'],
+['y_mturktv','MTürk TV','Yerel','https://edge.taksimbilisim.com/muglaturk/bant1/playlist.m3u8'],
+['y_obbtvordu','OBB TV Ordu','Yerel','https://api-tv33.yayin.com.tr/ordubeltv/video.m3u8'],
+['y_olayturktvkayseri','Olay Türk TV Kayseri','Yerel','https://live.artidijitalmedya.com/artidijital_olayturk/olayturk/playlist.m3u8'],
+['y_on4tv','On4 TV','Yerel','https://live.artidijitalmedya.com/artidijital_on4tv/on4tv/playlist.m3u8'],
+['y_sercemtv','Sercem TV','Yerel','https://canli.sercemtv.com.tr/hls/0/stream.m3u8'],
+['y_sunrtv','Sun RTV','Yerel','https://live.artidijitalmedya.com/artidijital_sunrtv/sunrtv/playlist.m3u8'],
+['y_tempotv','Tempo TV','Yerel','https://live.artidijitalmedya.com/artidijital_tempotv/tempotv/playlist.m3u8'],
+['y_tivi6','Tivi 6','Yerel','https://live.artidijitalmedya.com/artidijital_tivi6/tivi6/playlist.m3u8'],
+['y_tontv','Ton TV','Yerel','https://live.artidijitalmedya.com/artidijital_tontv/tontv/playlist.m3u8'],
+['y_tv1','TV 1','Yerel','https://edge.taksimbilisim.com/tv1/bant1/playlist.m3u8'],
+['y_tv41','TV 41','Yerel','https://live.artidijitalmedya.com/artidijital_tv41/tv41/playlist.m3u8'],
+['y_tv42','TV 42','Yerel','https://canliyayin.tv42.com.tr/memfs/0c8c4bc7-550a-4239-8e3d-6f4d768391bb.m3u8'],
+['y_tv52','TV 52','Yerel','https://edge.taksimbilisim.com/tv52/bant1/playlist.m3u8'],
+['y_tv264','TV 264','Yerel','https://b01c02nl.mediatriple.net/videoonlylive/mtdxkkitgbrckilive/broadcast_5ee244263fd6d.smil/playlist.m3u8'],
+['y_urfanatiktv','Urfa Natik TV','Yerel','https://live.artidijitalmedya.com/artidijital_urfanatiktv/urfanatiktv/playlist.m3u8'],
+['y_van65tv','Van 65 TV','Yerel','https://live.artidijitalmedya.com/artidijital_van65/van65/playlist.m3u8'],
 ['trtturk','TRT Türk','Dünya',T('trtturk')],
 ['trtavaz','TRT Avaz','Dünya',T('trtavaz')],
 ['trtkurdi','TRT Kurdî','Dünya',T('trtkurdi')],
 ['trtarabi','TRT Arabi','Dünya',T('trtarabi')],
 ['trtworld','TRT World','Dünya',T('trtworld'),'','','UC7fWeaHhqgM4Ry-RMpM2YYw']
-].map(([k,ad,g,u,s,e,yt])=>({k:'b:'+k,ad,g,u,s:s||(yt?`https://www.youtube.com/channel/${yt}/live`:''),e:e||ad,yt,ic:k==='atv'}));
-const LOGO=Object.fromEntries('trt1:trt-1 show tv8 ulusal:ulusal-tv atv kanald:kanal-d star:star-tv now kanal7:kanal-7 beyaz:beyaz-tv 360 teve2 a2 trt2:trt-2 trthaber:trt-haber ntv cnnturk:cnn-turk haberturk ahaber:a-haber hglobal:haber-global tv100 halk:halk-tv tgrt:tgrt-haber 24 bht:bloomberg-ht ekoturk tbmm:tbmm-tv trtspor:trt-spor aspor:a-spor tjk:tjk-tv trtcocuk:trt-cocuk trtbelgesel:trt-belgesel trtmuzik:trt-muzik powerturk ptakustik:powerturk ptslow:powerturk pttaze:powerturk power:power-tv pdance:power-tv plove:power-tv diyanet:diyanet-tv trtturk:trt-turk trtavaz:trt-avaz trtkurdi:trt-kurdi trtarabi:trt-arabi trtworld:trt-world'.split(' ').map(x=>{const[a,b]=x.split(':');return['b:'+a,`https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/turkey/${b||a}-tr.png`]}));
+].map(([k,ad,g,u,s,e,yt])=>({k:'b:'+k,ad,g,u,s:s||(yt?`https://www.youtube.com/channel/${yt}/live`:''),e:e||ad,yt}));
+const LOGO=Object.fromEntries('trt1:trt-1 tv4 trtspor2:trt-spor-yildiz flashhaber:flash-tv tjktv2:tjk-tv number1tv:nr1 semerkandtv:semerkand-tv ciftcitv:ciftci-tv dosttv:dost-tv y_kozatv:koza-tv show tv8 ulusal:ulusal-tv atv kanald:kanal-d star:star-tv now kanal7:kanal-7 beyaz:beyaz-tv 360 teve2 a2 trt2:trt-2 trthaber:trt-haber ntv cnnturk:cnn-turk haberturk ahaber:a-haber hglobal:haber-global tv100 halk:halk-tv tgrt:tgrt-haber 24 bht:bloomberg-ht ekoturk tbmm:tbmm-tv trtspor:trt-spor aspor:a-spor tjk:tjk-tv trtcocuk:trt-cocuk trtbelgesel:trt-belgesel trtmuzik:trt-muzik powerturk ptakustik:powerturk ptslow:powerturk pttaze:powerturk power:power-tv pdance:power-tv plove:power-tv diyanet:diyanet-tv trtturk:trt-turk trtavaz:trt-avaz trtkurdi:trt-kurdi trtarabi:trt-arabi trtworld:trt-world'.split(' ').map(x=>{const[a,b]=x.split(':');return['b:'+a,`https://raw.githubusercontent.com/tv-logo/tv-logos/main/countries/turkey/${b||a}-tr.png`]}));
+/* Kanalın kendi sunucusu izin verirse doğrudan oradan, vermezse resmî YouTube yayınından oynar */
+const DENE={'b:show':'https://ciner-live.daioncdn.net/showtv/showtv.m3u8','b:haberturk':'https://ciner-live.daioncdn.net/haberturktv/haberturktv.m3u8','b:bht':'https://ciner-live.daioncdn.net/bloomberght/bloomberght.m3u8','b:ntv':'https://dogus-live.daioncdn.net/ntv/ntv.m3u8'};
 const AKIS='https://raw.githubusercontent.com/erol-demirer/turkiye-epg/main/public/epg.xml.gz';
 
 /* ---------- Yardımcılar ---------- */
@@ -279,9 +358,11 @@ const depo={bel:{},db:new Promise(r=>{try{const q=indexedDB.open('canlitv',1);q.
 
 /* ---------- Durum ---------- */
 let listeler=[],kanallar=[],sira=new Map(),fav=new Set(al('fav',[])),grup='Tümü',gorunum='C',gun=0,ses=al('ses',1),sessiz=false,son=null,akis=new Map(),akisHal='Yayın akışı yükleniyor';
-const stage=$('stage'),yuvalar=[];let etkin=0,kac=1;
+const stage=$('stage'),yuvalar=[];let etkin=0,kac=1,otoSessiz=false;
 
-function topla(){kanallar=[...HAZIR];for(const l of listeler)kanallar.push(...l.kanallar);
+const SAAT=36e5;let kapali=al('kapali',{}),dog=al('dog',{});
+const gizli=c=>c.k.startsWith('b:')&&(!c.u&&!c.yt||Date.now()-(kapali[c.k]||0)<12*SAAT);
+function topla(){for(const k in kapali)if(Date.now()-kapali[k]>12*SAAT)delete kapali[k];kanallar=HAZIR.filter(c=>!gizli(c));for(const l of listeler)kanallar.push(...l.kanallar);
  sira=new Map();kanallar.forEach((c,i)=>{c.no=i+1;if(!sira.has(c.k))sira.set(c.k,c)})}
 
 /* ---------- Oynatıcı ---------- */
@@ -294,44 +375,51 @@ function yuvaKur(){const d=document.createElement('div');d.className='slot';d.in
  stage.insertBefore(d,$('osd'));return y}
 function yukle(y){y.msg.className='msg load';y.msg.innerHTML='<div class="spin" role="status" aria-label="Yükleniyor"></div>';y.msg.hidden=false}
 let ytSoz;const ytApi=()=>ytSoz??=new Promise((r,x)=>{window.onYouTubeIframeAPIReady=()=>r(window.YT);const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{ytSoz=null;x()};document.head.append(s)});
-function siteOynat(y){const c=y.c;bosYt(y);clearTimeout(y.zam);y.v.pause();y.msg.hidden=true;y.d.classList.add('yt','site');const f=y.fr=document.createElement('iframe');f.title=c.ad+' resmî sayfası';f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';f.allowFullscreen=true;f.src=c.s;y.d.insertBefore(f,y.tag);boy();if(y===yuvalar[etkin])bilgi()}
-const boy=()=>stage.classList.toggle('uzun',kac===1&&!!yuvalar[0]?.d.classList.contains('site'));
-function siteKart(y,a){const c=y.c;bosYt(y);clearTimeout(y.zam);y.msg.className='msg';y.msg.innerHTML=`<p><b>${esc(c.ad)}</b><br><small>${a}</small></p>${c.s?`<div class="two">${/youtube\.com/.test(c.s)||c.k==='b:show'?'':'<button class="b p">Burada aç</button>'}<a class="b" target="_blank" rel="noopener">Ayrı sayfada aç</a></div>`:''}`;if(c.s){y.msg.querySelector('a').href=c.s;const d=y.msg.querySelector('button');if(d)d.onclick=()=>siteOynat(y)}y.msg.hidden=false;if(y===yuvalar[etkin])bilgi()}
-function bosYt(y){try{y.yt?.destroy?.()}catch{}y.yt=null;y.fr?.remove();y.fr=null;y.d.classList.remove('yt','site');boy()}
-/* YouTube, sayfanın gerçek bir adresten açılmasını ister; dosyadan açılınca çalışmaz */
+function kapat(y,kod){const c=y.c;bosYt(y);clearTimeout(y.zam);const say=navigator.onLine!==false&&([2,5,100,101,150].includes(kod)||kod>=400&&kod<500);
+ if(say){kapali[c.k]=Date.now();yaz('kapali',kapali)}
+ y.msg.className='msg';y.msg.innerHTML=`<p><b>${esc(c.ad)} şu an açılmıyor</b><br><small>${say?'Kanal yayını bu programa kapalı, listeden kaldırıldı.':'Birazdan yeniden dene.'}${kod?` (kod ${kod})`:''}</small></p>`;y.msg.hidden=false;
+ if(y===yuvalar[etkin])bilgi();if(say&&gorunum!=='G'&&gorunum!=='L')listeCiz(true);gizliCiz()}
+function bosYt(y){y.yon=false;clearTimeout(y.ytz);try{y.yt?.stopVideo?.()}catch{}y.d.classList.remove('yt')}
+function silYt(y){bosYt(y);try{y.yt?.destroy?.()}catch{}y.yt=null;y.fr?.remove();y.fr=null}
 let yayin={},yayinSoz=null;const yayinAl=()=>/^http/.test(location.protocol)?yayinSoz=fetch('yayin.json?'+Math.floor(Date.now()/6e5)).then(r=>r.json()).then(j=>{yayin=j}).catch(()=>{}):Promise.resolve();
-async function ytOynat(y,yedek){const c=y.c,t=y.tok;if(yayinSoz){await yayinSoz;if(t!==y.tok)return}const ben=()=>y===yuvalar[etkin];
- if(!/^https?:$/.test(location.protocol))return siteKart(y,'Bu kanal YouTube üzerinden oynuyor. Program internet adresinden açılınca burada izlenir.');
- const id=!yedek&&yayin[c.yt]?.id;
- bosYt(y);y.v.pause();y.msg.hidden=true;y.d.classList.add('yt');const f=y.fr=document.createElement('iframe');f.title=c.ad+' canlı yayın';f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';f.allowFullscreen=true;f.referrerPolicy='strict-origin-when-cross-origin';
- f.src=`https://www.youtube.com/embed/${id?id+'?':'live_stream?channel='+c.yt+'&'}enablejsapi=1&autoplay=1&playsinline=1&rel=0&hl=tr&mute=${ben()&&!sessiz?0:1}&origin=${encodeURIComponent(location.origin)}`;y.d.insertBefore(f,y.tag);if(ben())bilgi();
- ytApi().then(YT=>{if(t!==y.tok||y.fr!==f)return;const p=new YT.Player(f,{events:{onReady(){if(t!==y.tok)return;y.yt=p;sesAyar();p.playVideo()},
-  onError(e){if(t!==y.tok||y.fr!==f)return;const kod=e?.data;if(id&&kod!==153)return ytOynat(y,kod);if(c.ic)return siteOynat(y);const son=typeof yedek==='number'?yedek:kod;siteKart(y,(son===101||son===150?'Kanal, YouTube yayınını Türkiye\'ye ya da başka sitelere kapatmış.':son===153?'YouTube bu tarayıcıda programı tanımadı.':'YouTube yayını şu an bulunamadı.')+` (kod ${son??'?'})`)}}})}).catch(()=>{})}
+/* Ses kapalıyken bile kendiliğinden başlasın: 2,5 saniyede başlamazsa sessiz başlatılır */
+function ytBasla(y){clearTimeout(y.ytz);sesAyar();y.yt.playVideo();y.ytz=setTimeout(()=>{if(!y.yon)return;const d=y.yt.getPlayerState?.();if(d===1||d===3)return;y.yt.mute();y.yt.playVideo();if(y===yuvalar[etkin]&&!sessiz){sessiz=true;otoSessiz=true;$('unm').hidden=false;sesCiz()}},2500)}
+async function ytOynat(y,kod){const c=y.c,t=y.tok;
+ if(!/^https?:$/.test(location.protocol)){y.msg.className='msg';y.msg.innerHTML=`<p><b>${esc(c.ad)}</b><br><small>Bu kanal, program internet adresinden açılınca oynar.</small></p>`;y.msg.hidden=false;return}
+ if(yayinSoz){await yayinSoz;if(t!==y.tok)return}
+ const id=!kod&&yayin[c.yt]?.id;y.ytKod=kod;y.ytId=id;y.v.pause();
+ if(id&&y.yt){y.yon=true;y.d.classList.add('yt');y.msg.hidden=true;y.yt.loadVideoById(id);ytBasla(y);if(y===yuvalar[etkin])bilgi();return}
+ silYt(y);y.yon=true;y.msg.hidden=true;y.d.classList.add('yt');const f=y.fr=document.createElement('iframe');f.title=c.ad+' canlı yayın';f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';f.allowFullscreen=true;f.referrerPolicy='strict-origin-when-cross-origin';
+ f.src=`https://www.youtube.com/embed/${id?id+'?':'live_stream?channel='+c.yt+'&'}enablejsapi=1&autoplay=1&controls=0&disablekb=1&fs=0&iv_load_policy=3&playsinline=1&rel=0&hl=tr&mute=${y===yuvalar[etkin]&&!sessiz?0:1}&origin=${encodeURIComponent(location.origin)}`;y.d.insertBefore(f,y.tag);if(y===yuvalar[etkin])bilgi();
+ ytApi().then(YT=>{if(y.fr!==f)return;const p=new YT.Player(f,{events:{onReady(){if(y.fr!==f)return;y.yt=p;if(y.yon)ytBasla(y);else p.stopVideo()},
+  onError(e){if(y.fr!==f||!y.yon)return;const k=e?.data??0;if(y.ytId&&k!==153)ytOynat(y,k);else kapat(y,y.ytKod||k)}}})}).catch(()=>{if(t===y.tok)kapat(y,0)})}
 function bosalt(y){y.tok++;bosYt(y);clearTimeout(y.zam);y.hls?.destroy();y.hls=null;y.v.pause();y.v.removeAttribute('src');y.v.load();y.c=null;y.tag.hidden=true}
 function bosMesaj(y){y.msg.className='msg';y.msg.innerHTML='<p>Bu ekrana kanal seç</p>';y.msg.hidden=false}
-function hata(y,tur){const c=y.c;if(!c||y.fr)return;clearTimeout(y.zam);y.hls?.destroy();y.hls=null;
- if(c.yt&&/^http/.test(location.protocol)){ytOynat(y);if(y===yuvalar[etkin])bilgi();return}
+function hata(y,tur){const c=y.c;if(!c||y.yon)return;clearTimeout(y.zam);y.hls?.destroy();y.hls=null;
+ if(c.yt&&/^http/.test(location.protocol)){if(DENE[c.k]){dog[c.k]=Date.now();yaz('dog',dog)}ytOynat(y);if(y===yuvalar[etkin])bilgi();return}
+ if(c.k.startsWith('b:')){if(!y.yine&&!(y.http>=400&&y.http<500)){const t=y.tok;yukle(y);y.zam=setTimeout(()=>{if(t===y.tok)oynat(c,yuvalar.indexOf(y),1)},1500)}else kapat(y,y.http||0);return}
  const http=location.protocol==='https:'&&/^http:/i.test(c.u);
  const a=http?'Bu yayın adresi güvenli değil (http). Site https olduğu için tarayıcı açmıyor.':tur==='bicim'?'Tarayıcı bu yayın biçimini oynatamıyor.':'Yayın şu an kapalı olabilir ya da bu siteden izlenmesine izin verilmiyor.';
  y.msg.className='msg';y.msg.innerHTML=`<p><b>${esc(c.ad)} açılmadı</b><br><small>${a}</small></p><div class="two"><button class="b p" data-a="yine">Tekrar dene</button><button class="b" data-a="son">Sonraki kanal</button></div>`;y.msg.hidden=false;
  y.msg.querySelector('[data-a=yine]').onclick=()=>oynat(c,yuvalar.indexOf(y));y.msg.querySelector('[data-a=son]').onclick=()=>{sec(yuvalar.indexOf(y));zap(1)}}
 async function baslat(y){const t=y.tok;try{await y.v.play()}catch(e){if(t!==y.tok||e.name!=='NotAllowedError')return;y.v.muted=true;if(y===yuvalar[etkin]){sessiz=true;$('unm').hidden=false;sesCiz()}try{await y.v.play()}catch{}}}
-function oynat(c,i=etkin){const y=yuvalar[i];if(!c||!y)return;if(i===etkin&&y.c&&y.c!==c)son=y.c;
+function oynat(c,i=etkin,yine=0){const y=yuvalar[i];if(!c||!y)return;y.yine=yine;y.http=0;if(otoSessiz&&i===etkin&&!yine){sessiz=false;otoSessiz=false;$('unm').hidden=true}if(i===etkin&&y.c&&y.c!==c)son=y.c;
  bosalt(y);y.c=c;const t=y.tok;y.den=0;y.tag.textContent=`${c.no}  ${c.ad}`;y.tag.hidden=false;
  yaz('ek',yuvalar.map(z=>z.c?.k));sesAyar();
- if(!c.u)c.yt?ytOynat(y):siteKart(y,'Bu kanal yayınını yalnızca kendi sitesinde gösteriyor.');
+ const u=c.u||(Date.now()-(dog[c.k]||0)>24*SAAT?DENE[c.k]:'');
+ if(!u)c.yt?ytOynat(y):kapat(y,0);
  else{yukle(y);
-  y.zam=setTimeout(()=>{if(t===y.tok&&y.v.readyState<2)hata(y,'ag')},25000);
-  const duz=/\.(mp4|webm|mp3|m4v)(\?|$)/i.test(c.u);
+  y.zam=setTimeout(()=>{if(t===y.tok&&y.v.readyState<2)hata(y,'ag')},c.u?25000:7000);
+  const duz=/\.(mp4|webm|mp3|m4v)(\?|$)/i.test(u);
   if(!duz&&window.Hls&&Hls.isSupported()){
    const h=y.hls=new Hls({capLevelToPlayerSize:kac>1,backBufferLength:30,maxBufferLength:kac>1?12:30});
    h.on(Hls.Events.MANIFEST_PARSED,()=>{baslat(y);if(y===yuvalar[etkin])kalite()});
    h.on(Hls.Events.ERROR,(_,e)=>{if(!e.fatal||t!==y.tok)return;
     if(e.type===Hls.ErrorTypes.MEDIA_ERROR&&y.den++<3)h.recoverMediaError();
     else if(e.type===Hls.ErrorTypes.NETWORK_ERROR&&!/manifest/i.test(e.details)&&y.den++<4)setTimeout(()=>{if(t===y.tok)h.startLoad()},1500);
-    else hata(y,/parsing|codec/i.test(e.details)?'bicim':'ag')});
-   h.loadSource(c.u);h.attachMedia(y.v)}
-  else{y.v.src=c.u;baslat(y)}}
+    else{y.http=e.response?.code||0;hata(y,/parsing|codec/i.test(e.details)?'bicim':'ag')}});
+   h.loadSource(u);h.attachMedia(y.v)}
+  else{y.v.src=u;baslat(y)}}
  if(i===etkin){bilgi();osd(c);kalite()}isaretle()}
 function sec(i){etkin=i;yuvalar.forEach((y,j)=>y.d.classList.toggle('on',j===i));sesAyar();bilgi();kalite();isaretle()}
 function sesAyar(){yuvalar.forEach((y,j)=>{y.v.muted=j!==etkin||sessiz;try{y.v.volume=ses}catch{}if(y.yt)try{y.v.muted?y.yt.mute():y.yt.unMute();y.yt.setVolume(Math.round(ses*100))}catch{}});sesCiz()}
@@ -342,8 +430,8 @@ function kalite(){const h=yuvalar[etkin].hls,L=h?.levels||[];const g=new Set();
  $('q').innerHTML='<option value="-1">Otomatik</option>'+L.map((l,i)=>({i,h:l.height,b:l.bitrate})).sort((a,b)=>b.h-a.h||b.b-a.b).filter(l=>l.h&&!g.has(l.h)&&g.add(l.h)).map(l=>`<option value="${l.i}">${l.h}p</option>`).join('');
  $('q').value=h?.manualLevel??-1;if(!$('q').value)$('q').value=-1;$('q').disabled=L.length<2}
 $('q').onchange=e=>{const h=yuvalar[etkin].hls;if(h){h.autoLevelCapping=-1;h.config.capLevelToPlayerSize=false;h.nextLevel=+e.target.value}};
-function ekranSay(n){kac=n;while(yuvalar.length<n){const y=yuvaKur();yuvalar.push(y);bosMesaj(y)}while(yuvalar.length>n){const y=yuvalar.pop();bosalt(y);y.d.remove()}
- stage.dataset.n=n;boy();yaz('kac',n);sec(Math.min(etkin,n-1))}
+function ekranSay(n){kac=n;while(yuvalar.length<n){const y=yuvaKur();yuvalar.push(y);bosMesaj(y)}while(yuvalar.length>n){const y=yuvalar.pop();bosalt(y);silYt(y);y.d.remove()}
+ stage.dataset.n=n;yaz('kac',n);sec(Math.min(etkin,n-1))}
 function coklu(){if(kac===4&&etkin>0){const c=yuvalar[etkin].c;ekranSay(1);if(c)oynat(c,0)}else ekranSay(kac===1?2:kac===2?4:1);
  if(kac>1){const b=yuvalar.findIndex(y=>!y.c);if(b>=0)sec(b);if(gorunum!=='C'&&gorunum!=='F')git('C')}
  osdYaz('',kac===1?'Tek ekran':kac+' ekran',kac>1?'Bir ekrana dokun, sonra kanal seç. Ses seçili ekrandan gelir.':'');dugme()}
@@ -354,7 +442,7 @@ const simdi=(c,t=Date.now())=>{const p=prog(c);if(!p)return[];const i=p.findInde
 const yuzde=x=>Math.max(0,Math.min(100,(Date.now()-x.a)/(x.b-x.a)*100)).toFixed(1);
 function bilgi(){const c=yuvalar[etkin].c;$('inum').textContent=c?c.no:'';$('iname').textContent=c?c.ad:'Kanal seç';if($('ilogo').dataset.k!==(c?.k||'')){$('ilogo').dataset.k=c?.k||'';$('ilogo').innerHTML=c?logo(c):''}
  const [s,n]=c?simdi(c):[];$('inow').textContent=s?`${ss(s.a)} ${s.t}${n?`  ·  ${ss(n.a)} ${n.t}`:''}`:c?(akis.size?'Bu kanal için akış bilgisi yok':akisHal):'Listeden bir kanala dokun';
- $('ibar').firstChild.style.width=s?yuzde(s)+'%':0;$('cFav').classList.toggle('on',!!c&&fav.has(c.k));const Y=!!yuvalar[etkin].fr;$('q').hidden=Y;$('cPip').hidden=Y||!pipVar;$('cSite').hidden=!Y;if(Y)$('cSite').href=c.s;document.title=c?c.ad+' · Canlı TV':'Canlı TV'}
+ $('ibar').firstChild.style.width=s?yuzde(s)+'%':0;$('cFav').classList.toggle('on',!!c&&fav.has(c.k));const Y=!!yuvalar[etkin].yon;$('q').hidden=Y;$('cPip').hidden=Y||!pipVar;document.title=c?c.ad+' · Canlı TV':'Canlı TV'}
 const pipVar=document.pictureInPictureEnabled||!!HTMLVideoElement.prototype.webkitSetPresentationMode;
 let ozam;function osdYaz(a,b,c,ms=3500){const o=$('osd');o.children[0].textContent=a;o.children[1].children[0].textContent=b;o.children[1].children[1].textContent=c;o.classList.add('on');clearTimeout(ozam);ozam=setTimeout(()=>o.classList.remove('on'),ms)}
 function osd(c){if(kac>1||!c.u&&c.yt)return;const [s]=simdi(c);osdYaz(c.no,c.ad,s?`${ss(s.a)}–${ss(s.b)}  ${s.t}`:'')}
@@ -362,13 +450,13 @@ function osd(c){if(kac>1||!c.u&&c.yt)return;const [s]=simdi(c);osdYaz(c.no,c.ad,
 /* ---------- Kanal listesi ---------- */
 const KALP='<svg viewBox="0 0 24 24"><path d="M12 20S4 15 4 9.200A4.200 4.200 0 0 1 12 7a4.200 4.200 0 0 1 8 2.200C20 15 12 20 12 20z"/></svg>';
 let suzulen=[],cizilen=0;
-function suz(){const q=kucuk($('ara').value.trim());return kanallar.filter(c=>{
+function suz(){const q=kucuk($('ara').value.trim());return kanallar.filter(c=>{if(gizli(c))return false;
  if(gorunum==='F'&&!fav.has(c.k))return false;if(gorunum==='C'&&grup!=='Tümü'&&c.g!==grup)return false;
  if(!q)return true;if(kucuk(c.ad).includes(q)||String(c.no)===q)return true;const [s]=simdi(c);return !!s&&kucuk(s.t).includes(q)})}
 const harf=s=>s.replace(/[^\p{L}\p{N} ]/gu,'').split(/\s+/).filter(Boolean).slice(0,2).map(w=>/^\d/.test(w)?w.slice(0,3):w[0]).join('').toLocaleUpperCase('tr');
 const logo=c=>{const u=LOGO[c.k]||(/^https:\/\//i.test(c.l||'')?c.l:'');return `<span class="lg" data-h="${esc(harf(c.ad))}">${u?`<img loading="lazy" decoding="async" alt="" referrerpolicy="no-referrer" src="${esc(u)}">`:''}</span>`};
 document.addEventListener('error',e=>{if(e.target.matches?.('.lg img'))e.target.remove()},true);
-function satir(c){const [s,n]=simdi(c);return `<div class="row${yuvalar.some(y=>y.c===c)?' on':''}" data-k="${esc(c.k)}"><button class="go"><span class="n">${c.no}</span>${logo(c)}<span><strong>${esc(c.ad)}</strong>${s?`<small>${esc(s.t)}</small><div class="bar"><i style="width:${yuzde(s)}%"></i></div>`:n?`<small>${ss(n.a)} ${esc(n.t)}</small>`:`<small>${esc(c.g)}</small>`}</span>${c.u||c.yt?'':'<span class="ext">Sitesinde</span>'}</button><button class="fav${fav.has(c.k)?' on':''}" aria-pressed="${fav.has(c.k)}" aria-label="${esc(c.ad)} favori">${KALP}</button></div>`}
+function satir(c){const [s,n]=simdi(c);return `<div class="row${yuvalar.some(y=>y.c===c)?' on':''}" data-k="${esc(c.k)}"><button class="go"><span class="n">${c.no}</span>${logo(c)}<span><strong>${esc(c.ad)}</strong>${s?`<small>${esc(s.t)}</small><div class="bar"><i style="width:${yuzde(s)}%"></i></div>`:n?`<small>${ss(n.a)} ${esc(n.t)}</small>`:`<small>${esc(c.g)}</small>`}</span></button><button class="fav${fav.has(c.k)?' on':''}" aria-pressed="${fav.has(c.k)}" aria-label="${esc(c.ad)} favori">${KALP}</button></div>`}
 function listeCiz(koru){const yer=koru?$('list').scrollTop:0,ad=koru?Math.max(cizilen,120):120;suzulen=suz();cizilen=Math.min(ad,suzulen.length);
  const gs=['Tümü',...new Set(kanallar.map(c=>c.g))];if(!gs.includes(grup))grup='Tümü';
  $('chips').hidden=gorunum==='F';$('chips').innerHTML=gs.slice(0,300).map(g=>`<button class="${g===grup?'on':''}" data-g="${esc(g)}">${esc(g)}</button>`).join('');
@@ -381,7 +469,7 @@ let az;$('ara').oninput=()=>{clearTimeout(az);az=setTimeout(()=>listeCiz(),120)}
 function isaretle(){for(const r of $('list').children)if(r.dataset.k)r.classList.toggle('on',yuvalar.some(y=>y.c?.k===r.dataset.k))}
 function favori(c){if(!c)return;fav.has(c.k)?fav.delete(c.k):fav.add(c.k);yaz('fav',[...fav]);bilgi();if(gorunum==='F')listeCiz(true);
  else for(const r of $('list').children)if(r.dataset.k===c.k){const f=r.lastChild;f.classList.toggle('on',fav.has(c.k));f.setAttribute('aria-pressed',fav.has(c.k))}}
-function zap(d){let L=(gorunum==='F'?kanallar.filter(c=>fav.has(c.k)):kanallar).filter(c=>c.u||c.yt);if(!L.length)L=kanallar.filter(c=>c.u||c.yt);
+function zap(d){let L=(gorunum==='F'?kanallar.filter(c=>fav.has(c.k)):kanallar).filter(c=>(c.u||c.yt)&&!gizli(c));if(!L.length)L=kanallar.filter(c=>(c.u||c.yt)&&!gizli(c));
  const no=yuvalar[etkin].c?.no??0;oynat(d>0?L.find(c=>c.no>no)||L[0]:L.findLast(c=>c.no<no)||L.at(-1))}
 
 /* ---------- Yayın akışı ---------- */
@@ -403,7 +491,7 @@ function tazele(){bilgi();if(gorunum==='G')rehber(true);else if(gorunum!=='L')li
 const gunBas=g=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+g);return +d};
 function rehber(koru){const g=$('guide'),sx=g.scrollLeft,sy=g.scrollTop,t0=gunBas(gun),t1=t0+864e5,n=Date.now();
  $('days').innerHTML=[0,1,2].map(i=>`<button class="${i===gun?'on':''}" data-d="${i}">${i===0?'Bugün':i===1?'Yarın':new Date(gunBas(i)).toLocaleDateString('tr',{weekday:'long'})}</button>`).join('')+(gun===0?'<button data-d="n">Şu ana git</button>':'');
- const L=kanallar.filter(prog).sort((a,b)=>fav.has(b.k)-fav.has(a.k)||a.no-b.no).slice(0,90);
+ const L=kanallar.filter(c=>!gizli(c)&&prog(c)).sort((a,b)=>fav.has(b.k)-fav.has(a.k)||a.no-b.no).slice(0,90);
  if(!L.length){g.innerHTML=`<div class="empty"><b>${esc(akisHal||'Akış bilgisi yok')}</b>${akisHal.startsWith('Yayın akışı y')?'Birkaç saniye sürebilir.':'Listelerim bölümünden yeniden deneyebilirsin.'}</div>`;return}
  const dk=t=>((t-t0)/6e4).toFixed(1);
  g.innerHTML='<div id="gin"><div class="gh"><div class="gc"></div>'+Array.from({length:48},(_,i)=>`<span>${String(i>>1).padStart(2,0)}:${i&1?'30':'00'}</span>`).join('')+'</div>'+
@@ -433,6 +521,8 @@ async function listeEkle(t,ad,url){const eski=url&&listeler.find(l=>l.url===url)
  const l={id,ad,url,...r};eski?listeler.splice(listeler.indexOf(eski),1,l):listeler.push(l);await listeKaydet();
  durum(`${ad} eklendi: ${r.kanallar.length} kanal.`,'ok');$('fm').reset();$('mTxt').value='';if(l.epg)akisYukle()}
 async function listeKaydet(){topla();listelerCiz();bilgi();await depo.yaz('listeler',listeler.map(l=>({...l,kanallar:l.kanallar.map(({k,ad,g,u,tid,e,l})=>({k,ad,g,u,tid,e,l}))})))}
+function gizliCiz(){const n=Object.keys(kapali).length;$('gz').hidden=!n;$('gzN').textContent=`${n} kanal açılmadığı için gizlendi. 12 saat sonra kendiliğinden geri gelir.`}
+$('gzB').onclick=()=>{kapali={};dog={};yaz('kapali',kapali);yaz('dog',dog);topla();gizliCiz();git('C')};
 function listelerCiz(){$('lists').innerHTML=listeler.map(l=>`<div class="li"><div><b>${esc(l.ad)}</b><small>${l.kanallar.length} kanal</small></div>${l.url?`<button class="b" data-y="${l.id}">Yenile</button>`:''}<button class="b" data-s="${l.id}">Sil</button></div>`).join('')}
 async function linkten(u,ad){durum('Liste indiriliyor');try{const r=await fetch(u);if(!r.ok)throw 0;await listeEkle(await r.text(),ad,u)}catch{durum(location.protocol==='https:'&&/^http:/i.test(u)?'Bağlantı http olduğu için tarayıcı indirmiyor. Listeyi dosya olarak indirip "Dosya seç" ile ekle.':'Liste bağlantıdan alınamadı. Sağlayıcın engelliyor olabilir. Listeyi dosya olarak indirip "Dosya seç" ile ekle.','bad')}}
 $('fm').onsubmit=e=>{e.preventDefault();const u=$('mUrl').value.trim();if(!/^https?:\/\//i.test(u))return durum('Önce liste bağlantısını yaz.','bad');linkten(u,$('mName').value.trim())};
@@ -449,8 +539,8 @@ function git(g){gorunum=g;document.body.classList.toggle('wide',g==='G');$('vLis
 for(const k of 'CFGL')$('k'+k).onclick=()=>git(k);$('kM').onclick=coklu;
 $('cPrev').onclick=()=>zap(-1);$('cNext').onclick=()=>zap(1);$('cFav').onclick=()=>favori(yuvalar[etkin].c);$('cMute').onclick=sustur;$('unm').onclick=()=>{sessiz=false;sesAyar()};
 $('vol').oninput=e=>{ses=+e.target.value;sessiz=ses===0;yaz('ses',ses);sesAyar()};
-function tam(){const v=yuvalar[etkin].v;if(document.fullscreenElement)document.exitFullscreen();else if(stage.requestFullscreen)stage.requestFullscreen().then(()=>screen.orientation?.lock?.('landscape').catch(()=>{})).catch(()=>{});else if(yuvalar[etkin].fr)osdYaz('','Tam ekran','YouTube oynatıcısının sağ altındaki düğmeye dokun.');else v.webkitEnterFullscreen?.()}
-$('cFull').onclick=tam;stage.ondblclick=e=>{if(!e.target.closest('button,a'))tam()};
+function tam(){const v=yuvalar[etkin].v;if(document.fullscreenElement)document.exitFullscreen();else if(stage.requestFullscreen)stage.requestFullscreen().then(()=>screen.orientation?.lock?.('landscape').catch(()=>{})).catch(()=>{});else if(yuvalar[etkin].yon)stage.classList.toggle('dolu');else v.webkitEnterFullscreen?.()}
+$('cFull').onclick=tam;$('kucult').onclick=()=>stage.classList.remove('dolu');stage.ondblclick=e=>{if(!e.target.closest('button,a'))tam()};
 $('cPip').onclick=async()=>{const v=yuvalar[etkin].v;try{document.pictureInPictureElement?await document.exitPictureInPicture():v.requestPictureInPicture?await v.requestPictureInPicture():v.webkitSetPresentationMode?.('picture-in-picture')}catch{osdYaz('','Küçük pencere açılamadı','Önce yayının başlamasını bekle.')}};
 
 let yazi='',yz;function rakam(n){yazi=(yazi+n).slice(-4);osdYaz(yazi,kanallar[yazi-1]?.ad||'','',2500);clearTimeout(yz);yz=setTimeout(()=>{const c=kanallar[yazi-1];yazi='';c?oynat(c):osdYaz('','Böyle bir kanal yok','')},1300)}
@@ -466,7 +556,7 @@ setInterval(()=>{if(!document.hidden)tazele()},60000);
 {const g=new Date().getDate();let gg=g;setInterval(()=>{const y=new Date().getDate();if(y!==gg){gg=y;akisYukle()}},300000)}
 
 /* ---------- Açılış ---------- */
-(async()=>{sessiz=false;topla();yayinAl();setInterval(yayinAl,18e5);$('eUrl').value=al('epg','');ekranSay([1,2,4].includes(al('kac',1))?al('kac',1):1);
+(async()=>{sessiz=false;topla();gizliCiz();yayinAl();setInterval(yayinAl,18e5);$('eUrl').value=al('epg','');ekranSay([1,2,4].includes(al('kac',1))?al('kac',1):1);
  const once=al('ek',null);git('C');
  listeler=await depo.al('listeler')||[];if(listeler.length){topla();listeCiz();listelerCiz()}
  const L=once?.some(Boolean)?once.slice(0,kac):['b:trt1'];L.forEach((k,i)=>{const c=sira.get(k);if(c)oynat(c,i)});sec(0);
