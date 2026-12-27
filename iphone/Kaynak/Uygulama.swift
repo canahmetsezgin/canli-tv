@@ -1,15 +1,31 @@
 import SwiftUI
 
+/// Uygulamanın üstüne açılan tam ekranlar.
+@MainActor
+final class Ekranlar: ObservableObject {
+    struct Coklu: Identifiable { let id = UUID(); let kanal: Kanal? }
+    @Published var coklu: Coklu?
+}
+
 @main
 struct CanliTVApp: App {
+    @UIApplicationDelegateAdaptor(UygulamaTemsilcisi.self) private var temsilci
+    @StateObject private var indirici = Indirici()
+    @StateObject private var ekranlar = Ekranlar()
     @StateObject private var depo = Depo()
     @StateObject private var oynatici = Oynatici()
+    @StateObject private var epg = Epg()
+    @StateObject private var hatirlatici = Hatirlatici()
 
     var body: some Scene {
         WindowGroup {
             AnaEkran()
                 .environmentObject(depo)
                 .environmentObject(oynatici)
+                .environmentObject(epg)
+                .environmentObject(indirici)
+                .environmentObject(ekranlar)
+                .environmentObject(hatirlatici)
                 .environment(\.locale, Locale(identifier: "tr_TR"))
                 .preferredColorScheme(.dark)
                 .tint(Renk.sari)
@@ -34,10 +50,17 @@ enum Sekme: String, CaseIterable {
 struct AnaEkran: View {
     @EnvironmentObject private var depo: Depo
     @EnvironmentObject private var oynatici: Oynatici
+    @EnvironmentObject private var epg: Epg
+    @EnvironmentObject private var indirici: Indirici
+    @EnvironmentObject private var ekranlar: Ekranlar
+    @EnvironmentObject private var hatirlatici: Hatirlatici
     @Environment(\.scenePhase) private var evre
     @State private var sekme = Sekme.benim
     @State private var acilanlar: Set<Sekme> = [.benim]
     @State private var arkaPlandaydi = false
+    #if DEBUG
+    @State private var denemeEkrani: AnyView?
+    #endif
 
     var body: some View {
         GeometryReader { g in
@@ -68,6 +91,9 @@ struct AnaEkran: View {
                 if !yeni, oynatici.tamEkran { oynatici.tamEkran = false }
             }
         }
+        #if DEBUG
+        .sheet(isPresented: Binding(get: { denemeEkrani != nil }, set: { if !$0 { denemeEkrani = nil } })) { denemeEkrani }
+        #endif
         .background(Renk.zemin.ignoresSafeArea())
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .onAppear {
@@ -75,12 +101,42 @@ struct AnaEkran: View {
                 Task { @MainActor in depo?.izlemeKaydet(i) }
             }
             oynatici.kanalAcildi = { [weak depo] k in Task { @MainActor in depo?.kanalIzlendi(k) } }
+            oynatici.yerelDosya = { [weak indirici] k in indirici?.yerelDosya(k) }
+            oynatici.yedekBul = { [weak depo] k in MainActor.assumeIsolated { depo?.yedekler(k) ?? [] } }
+            oynatici.durumBildir = { [weak depo] k, acik in
+                Task { @MainActor in
+                    depo?.durumKaydet(k, acik: acik)
+                    depo?.kapaliKaydet()
+                }
+            }
             oynatici.boyut = depo.ayar.boyut
             oynatici.boyutDegisti = { [weak depo] b in Task { @MainActor in depo?.ayar.boyut = b } }
             oynatici.arkaPlanSes = depo.ayar.arkaPlanSes
             #if DEBUG
+            Deneme.epg = epg
+            Deneme.indirici = indirici
+            Deneme.ekranlar = ekranlar
+            Deneme.ekranAc = { denemeEkrani = $0 }
             Task { await Deneme.calistir(depo, oynatici) { gec($0) } }
             #endif
+        }
+        .onChange(of: hatirlatici.acilacak) { k in
+            guard let k else { return }
+            hatirlatici.acilacak = nil
+            guard depo.izinli(k) else { return }
+            gec(.canli)
+            oynatici.canliAc(k, liste: depo.icerik.tumCanli.contains { $0.id == k.id } ? depo.icerik.tumCanli : [k])
+        }
+        .task(id: "\(depo.hazirlaniyor)|\(depo.kaynaklar.map { $0.id + ($0.epgAdresi ?? "") }.joined())|\(depo.yuklenen ?? "")") {
+            guard !depo.hazirlaniyor, depo.yuklenen == nil else { return }
+            await hatirlatici.abonelik(depo.kaynaklar)
+            for k in depo.kaynaklar { await epg.yukle(k, kanallar: depo.canliKanallar(k.id)) }
+        }
+        .fullScreenCover(item: $ekranlar.coklu) { c in
+            CokluEkran(ilk: c.kanal) { k in
+                ekranlar.coklu = nil
+                if let k { oynatici.canliAc(k, liste: depo.icerik.tumCanli.contains { $0.id == k.id } ? depo.icerik.tumCanli : [k]) }
+            }
         }
         .onChange(of: depo.ayar.arkaPlanSes) { oynatici.arkaPlanSes = $0 }
         .onChange(of: evre) { yeni in
@@ -95,7 +151,7 @@ struct AnaEkran: View {
         case .canli: CanliEkrani { gec(.liste) }
         case .film: FilmlerEkrani { gec(.liste) }
         case .dizi: DizilerEkrani { gec(.liste) }
-        case .liste: ListelerEkrani { gec($0) }
+        case .liste: if depo.ayar.cocukAcik { CocukKilidi() } else { ListelerEkrani { gec($0) } }
         }
     }
 

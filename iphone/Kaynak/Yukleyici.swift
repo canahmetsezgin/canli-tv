@@ -24,7 +24,7 @@ enum Yukleyici {
         return kanallar
     }
 
-    private static func indir(_ url: URL) async throws -> Data {
+    static func indir(_ url: URL) async throws -> Data {
         var istek = URLRequest(url: url, timeoutInterval: 60)
         istek.setValue(userAgent, forHTTPHeaderField: "User-Agent")
         istek.cachePolicy = .reloadIgnoringLocalCacheData
@@ -152,13 +152,70 @@ enum Yukleyici {
     static func programlar(_ k: Kaynak, _ kanal: Kanal) async -> [Program] {
         guard k.tur == .xtream, let no = yayinNo(kanal) else { return [] }
         let json = try? await iste(k, "get_short_epg&limit=4&stream_id=" + no) as? [String: Any]
-        return (json?["epg_listings"] as? [[String: Any]] ?? []).compactMap { p in
-            guard let ham = yazi(p["title"]),
+        return programlariOku(json).filter { $0.son > Date() }
+    }
+
+    static func epgAdresi(_ k: Kaynak) -> URL? {
+        if let a = k.epgAdresi, !a.isEmpty { return URL(string: a) }
+        guard k.tur == .xtream else { return nil }
+        return URL(string: "\(sunucu(k.adres))/xmltv.php?username=\(kodla(k.kullanici))&password=\(kodla(k.sifre))")
+    }
+
+    /// Geçmiş günler dahil bütün akış.
+    static func tamAkis(_ k: Kaynak, _ kanal: Kanal) async -> [Program] {
+        guard k.tur == .xtream, let no = yayinNo(kanal) else { return [] }
+        let json = try? await iste(k, "get_simple_data_table&stream_id=" + no) as? [String: Any]
+        return programlariOku(json)
+    }
+
+    private static func programlariOku(_ json: [String: Any]?) -> [Program] {
+        (json?["epg_listings"] as? [[String: Any]] ?? []).compactMap { p in
+            func cozulmus(_ a: String) -> String? {
+                yazi(p[a]).map { h in Data(base64Encoded: h).flatMap { String(data: $0, encoding: .utf8) } ?? h }
+            }
+            guard let ad = cozulmus("title"),
                   let bas = yazi(p["start_timestamp"]).flatMap({ Double($0) }),
                   let son = yazi(p["stop_timestamp"]).flatMap({ Double($0) }), son > bas else { return nil }
-            let ad = Data(base64Encoded: ham).flatMap { String(data: $0, encoding: .utf8) } ?? ham
-            return Program(ad: ad, bas: Date(timeIntervalSince1970: bas), son: Date(timeIntervalSince1970: son))
-        }.filter { $0.son > Date() }.sorted { $0.bas < $1.bas }
+            let a = cozulmus("description")
+            return Program(ad: ad, bas: Date(timeIntervalSince1970: bas), son: Date(timeIntervalSince1970: son),
+                           aciklama: a?.isEmpty == false ? a : nil, hamBas: yazi(p["start"]))
+        }.sorted { $0.bas < $1.bas }
+    }
+
+    /// Biten programın sunucudaki kaydı; sunucu saklamıyorsa nil.
+    static func arsivAdresi(_ k: Kaynak, _ kanal: Kanal, _ p: Program) -> String? {
+        guard let gun = kanal.arsivGun, gun > 0, p.bas > Date().addingTimeInterval(-Double(gun) * 86400) else { return nil }
+        let sure = Int(p.son.timeIntervalSince(p.bas))
+        if k.tur == .xtream {
+            guard let no = yayinNo(kanal), let ham = p.hamBas, ham.count >= 16 else { return nil }
+            let gunu = ham.prefix(10), saat = ham.dropFirst(11).prefix(5).replacingOccurrences(of: ":", with: "-")
+            return "\(sunucu(k.adres))/timeshift/\(kodla(k.kullanici))/\(kodla(k.sifre))/\(sure / 60)/\(gunu):\(saat)/\(no).ts"
+        }
+        guard var a = kanal.arsivKalip else { return nil }
+        let bas = String(Int(p.bas.timeIntervalSince1970)), son = String(Int(p.son.timeIntervalSince1970))
+        for (yer, deger) in [("${start}", bas), ("{start}", bas), ("{utc}", bas), ("${end}", son), ("{end}", son), ("{utcend}", son),
+                             ("${timestamp}", String(Int(Date().timeIntervalSince1970))),
+                             ("{lutc}", String(Int(Date().timeIntervalSince1970))),
+                             ("${duration}", String(sure)), ("{duration}", String(sure))] {
+            a = a.replacingOccurrences(of: yer, with: deger)
+        }
+        return a.contains("://") ? a : kanal.adres + a
+    }
+
+    /// Yayının ilk baytlarını ister; görüntü yerine hata ya da web sayfası gelirse kapalı sayar.
+    static func yayinAcikMi(_ k: Kanal) async -> Bool {
+        guard let url = URL(string: k.adres), let s = url.scheme, s.hasPrefix("http") else { return true }
+        var istek = URLRequest(url: url, timeoutInterval: 10)
+        istek.setValue(k.userAgent ?? userAgent, forHTTPHeaderField: "User-Agent")
+        if let r = k.referer { istek.setValue(r, forHTTPHeaderField: "Referer") }
+        do {
+            let (akis, yanit) = try await URLSession.shared.bytes(for: istek)
+            defer { akis.task.cancel() }
+            guard let h = yanit as? HTTPURLResponse, (200..<300).contains(h.statusCode),
+                  h.mimeType?.hasPrefix("text/html") != true else { return false }
+            for try await _ in akis { return true }
+            return false
+        } catch { return false }
     }
 
     /// Sunucular aynı alanı kimi zaman sayı, kimi zaman yazı olarak gönderir.

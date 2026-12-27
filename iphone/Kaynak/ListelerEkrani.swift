@@ -44,6 +44,7 @@ struct ListelerEkrani: View {
             }
             Spacer()
             if depo.yuklenen == k.id { ProgressView() }
+            else if let g = k.kalanGun, g <= 7 { Text(g < 0 ? "Süresi doldu" : "\(g) gün kaldı").font(.subheadline).foregroundStyle(Renk.kirmizi) }
             else if depo.seciliListe == k.id { Text("Açık").font(.subheadline).foregroundStyle(Renk.sari) }
         }
     }
@@ -52,11 +53,28 @@ struct ListelerEkrani: View {
 /// Listelerin altındaki ayarlar.
 struct AyarBolumleri: View {
     @EnvironmentObject private var depo: Depo
+    @EnvironmentObject private var indirici: Indirici
 
     var body: some View {
+        Section {
+            NavigationLink { IndirilenlerEkrani() } label: {
+                HStack {
+                    Label("İndirilenler", systemImage: "arrow.down.circle")
+                    Spacer()
+                    if !indirici.liste.isEmpty { Text("\(indirici.liste.count)").foregroundStyle(Renk.soluk) }
+                }
+            }
+            NavigationLink { KayitlarEkrani() } label: { Label("Kayıtlar", systemImage: "record.circle") }
+            NavigationLink { CocukModuSayfasi() } label: { Label("Çocuk modu", systemImage: "lock") }
+                .disabled(depo.kaynaklar.isEmpty)
+        }
+        .foregroundStyle(Renk.yazi)
+        .listRowBackground(Renk.panel)
         Section("Oynatma") {
             Toggle("Arka planda ses sürsün", isOn: $depo.ayar.arkaPlanSes)
+            Toggle("Kanal açılmazsa yedeğini dene", isOn: $depo.ayar.yedekYayin)
         }
+        .foregroundStyle(Renk.yazi)
         .listRowBackground(Renk.panel)
         YedekBolumu()
     }
@@ -69,6 +87,8 @@ struct ListeSayfasi: View {
     let gec: (Sekme) -> Void
     let geri: () -> Void
     @State private var ad = ""
+    @EnvironmentObject private var epg: Epg
+    @State private var akis = ""
     @State private var silAcik = false
 
     var body: some View {
@@ -91,6 +111,7 @@ struct ListeSayfasi: View {
                         if n > 0 { Text("\(n) gizli").foregroundStyle(Renk.soluk) }
                     }
                 }
+                NavigationLink("Çalışmayan kanalları bul") { TaramaSayfasi(kaynak: kaynak) }
                 HStack {
                     Text("Ad")
                     TextField("Liste adı", text: $ad).multilineTextAlignment(.trailing).foregroundStyle(Renk.soluk)
@@ -108,6 +129,41 @@ struct ListeSayfasi: View {
                 }
             }
             .listRowBackground(Renk.panel)
+            if let b = kaynak.bitis {
+                Section("Abonelik") {
+                    HStack {
+                        Text("Bitiş")
+                        Spacer()
+                        Text(b.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "tr_TR"))))
+                            .foregroundStyle((kaynak.kalanGun ?? 99) <= 7 ? Renk.kirmizi : Renk.soluk)
+                    }
+                    if let n = kaynak.enFazlaBaglanti {
+                        HStack { Text("Aynı anda izleme"); Spacer(); Text("\(n) cihaz").foregroundStyle(Renk.soluk) }
+                    }
+                }
+                .listRowBackground(Renk.panel)
+            }
+            Section {
+                TextField("Ayrı XMLTV adresi (isteğe bağlı)", text: $akis)
+                    .keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .submitLabel(.done).onSubmit(akisKaydet)
+                Button {
+                    akisKaydet()
+                    Task {
+                        guard let k = depo.kaynak(kaynak.id) else { return }
+                        await epg.yukle(k, kanallar: depo.canliKanallar(k.id), zorla: true)
+                    }
+                } label: {
+                    HStack {
+                        Text("Yayın akışını yenile")
+                        Spacer()
+                        if epg.yuklenen == kaynak.id { ProgressView() }
+                        else { Text("\(epg.programSayisi(kaynak.id)) kanal").foregroundStyle(Renk.soluk) }
+                    }
+                }
+                .disabled(epg.yuklenen != nil)
+            } header: { Text("Yayın akışı") }
+            .listRowBackground(Renk.panel)
             Section {
                 Button("Listeyi sil", role: .destructive) { silAcik = true }
             }
@@ -118,8 +174,8 @@ struct ListeSayfasi: View {
         .background(Renk.zemin)
         .navigationTitle(kaynak.ad)
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear { ad = kaynak.ad }
-        .onDisappear(perform: adKaydet)
+        .onAppear { ad = kaynak.ad; akis = kaynak.epgAdresi ?? "" }
+        .onDisappear { adKaydet(); akisKaydet() }
         .alert("Liste yenilenemedi", isPresented: Binding(get: { depo.hata != nil }, set: { if !$0 { depo.hata = nil } })) {
             Button("Tamam") {}
         } message: { Text(depo.hata ?? "") }
@@ -146,6 +202,13 @@ struct ListeSayfasi: View {
         }
         .disabled(sayi == 0)
         .opacity(sayi == 0 ? 0.5 : 1)
+    }
+
+    private func akisKaydet() {
+        let yeni = akis.trimmingCharacters(in: .whitespaces)
+        guard var k = depo.kaynak(kaynak.id), (k.epgAdresi ?? "") != yeni else { return }
+        k.epgAdresi = yeni.isEmpty ? nil : yeni
+        depo.degistir(k)
     }
 
     private func adKaydet() {

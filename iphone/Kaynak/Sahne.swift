@@ -97,6 +97,9 @@ struct Sahne: View {
                 .simultaneousGesture(surukleme(alan))
             SistemSesi().frame(width: 1, height: 1).opacity(0.02).allowsHitTesting(false).accessibilityHidden(true)
             durumGostergesi
+            if let t = oynatici.televizyon, oynatici.durum == .oynuyor {
+                Label("\(t) ekranında oynuyor", systemImage: "tv").foregroundStyle(Renk.yazi).allowsHitTesting(false)
+            }
             if let gosterge {
                 HStack(spacing: 12) {
                     Image(systemName: gosterge.simge)
@@ -106,7 +109,7 @@ struct Sahne: View {
                 .background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 8))
                 .allowsHitTesting(false)
             }
-            if kontroller || oynatici.durum == .hata { ust }
+            if kontroller || oynatici.durum == .hata || oynatici.kayitBasi != nil { ust }
             if kontroller, tam {
                 if oynatici.film { FilmKontrolleri(zaman: oynatici.zaman) } else { canliBilgi }
             }
@@ -147,6 +150,12 @@ struct Sahne: View {
                         .foregroundStyle(Renk.yazi).shadow(radius: 3)
                 }
                 Spacer()
+                if let b = oynatici.kayitBasi {
+                    Label { Text(b, style: .timer).monospacedDigit() } icon: { Image(systemName: "record.circle.fill") }
+                        .font(.subheadline.bold()).foregroundStyle(Renk.kirmizi)
+                        .padding(.horizontal, 10).frame(height: 34)
+                        .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 6))
+                }
                 if tam { OynaticiMenusu(zeminli: true) }
                 if !oynatici.film {
                     SimgeDugmesi(simge: tam ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
@@ -247,10 +256,23 @@ private struct FilmKontrolleri: View {
 /// Görüntü boyutu, uyku zamanlayıcısı ve öteki seçenekler.
 struct OynaticiMenusu: View {
     @EnvironmentObject private var oynatici: Oynatici
+    @State private var tvAcik = false
+    @EnvironmentObject private var ekranlar: Ekranlar
     var zeminli = false
 
     var body: some View {
         Menu {
+            if !oynatici.film {
+                Button { oynatici.kayitDegistir() } label: {
+                    Label(oynatici.kayitBasi == nil ? "Kaydı başlat" : "Kaydı durdur", systemImage: oynatici.kayitBasi == nil ? "record.circle" : "stop.circle")
+                }
+                Button {
+                    let k = oynatici.simdi?.kanal
+                    oynatici.kapat()
+                    ekranlar.coklu = .init(kanal: k)
+                } label: { Label("Çoklu ekran", systemImage: "rectangle.split.2x2") }
+            }
+            Button { tvAcik = true } label: { Label("Televizyona gönder", systemImage: "tv.badge.wifi") }
             Picker(selection: $oynatici.boyut) {
                 ForEach(Boyut.allCases) { Text($0.rawValue).tag($0) }
             } label: { Label("Görüntü boyutu", systemImage: "aspectratio") }
@@ -269,6 +291,7 @@ struct OynaticiMenusu: View {
                 .background(zeminli ? Color.black.opacity(0.6) : .clear, in: RoundedRectangle(cornerRadius: 6))
         }
         .accessibilityLabel("Diğer seçenekler")
+        .sheet(isPresented: $tvAcik) { TelevizyonaGonder() }
     }
 }
 
@@ -276,7 +299,9 @@ struct OynaticiMenusu: View {
 struct BilgiCubugu: View {
     @EnvironmentObject private var oynatici: Oynatici
     @EnvironmentObject private var depo: Depo
-    @State private var programlar: [Program] = []
+    @EnvironmentObject private var epg: Epg
+    @State private var kisaAkis: [Program] = []
+    @State private var akisAcik = false
 
     var body: some View {
         if let simdi = oynatici.simdi {
@@ -292,11 +317,13 @@ struct BilgiCubugu: View {
                     }
                     Spacer(minLength: 0)
                 }
-                if let p = programlar.first, p.bas <= Date() { IlerlemeCubugu(oran: p.oran) }
+                if let p = programlar(simdi.kanal).first, p.bas <= Date() { IlerlemeCubugu(oran: p.oran) }
                 HStack {
                     SimgeDugmesi(simge: "chevron.up", etiket: "Önceki kanal") { oynatici.gec(-1) }
                     Spacer()
                     SimgeDugmesi(simge: "chevron.down", etiket: "Sonraki kanal") { oynatici.gec(1) }
+                    Spacer()
+                    SimgeDugmesi(simge: "calendar", etiket: "Yayın akışı") { akisAcik = true }
                     Spacer()
                     EkleDugmesi(kanal: simdi.kanal)
                     Spacer()
@@ -312,15 +339,23 @@ struct BilgiCubugu: View {
             .background(Renk.panel)
             .overlay(alignment: .bottom) { Renk.cizgi.frame(height: 1) }
             .task(id: simdi.kanal.id) {
-                programlar = []
-                guard let k = depo.kaynak(simdi.kanal.kaynakKimligi) else { return }
+                kisaAkis = []
+                guard epg.programlar(simdi.kanal).isEmpty, let k = depo.kaynak(simdi.kanal.kaynakKimligi) else { return }
                 let p = await Yukleyici.programlar(k, simdi.kanal)
-                if !Task.isCancelled { programlar = p }
+                if !Task.isCancelled { kisaAkis = p }
             }
+            .sheet(isPresented: $akisAcik) { YayinAkisi(kanal: simdi.kanal) }
         }
     }
 
+    private func programlar(_ k: Kanal) -> [Program] {
+        let p = epg.programlar(k)
+        return (p.isEmpty ? kisaAkis : p).filter { $0.son > Date() }
+    }
+
     private func aciklama(_ k: Kanal) -> String {
+        if let y = oynatici.yedek { return "Yedek yayın: " + (depo.kaynak(y.kaynakKimligi)?.ad ?? y.ad) }
+        let programlar = programlar(k)
         guard !programlar.isEmpty else { return k.grup }
         return programlar.prefix(2).map { $0.bas.formatted(date: .omitted, time: .shortened) + " " + $0.ad }
             .joined(separator: " · ")

@@ -5,9 +5,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: iphone-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   derle:
     runs-on: macos-15-intel
@@ -19,18 +16,28 @@ jobs:
       - uses: actions/checkout@v4
       - name: Birim testleri
         run: |
-          swiftc Kaynak/Modeller.swift Kaynak/Icerik.swift Kaynak/M3UOkuyucu.swift Kaynak/Yukleyici.swift Test/main.swift -o /tmp/test
+          swiftc Kaynak/Modeller.swift Kaynak/Icerik.swift Kaynak/M3UOkuyucu.swift Kaynak/Yukleyici.swift Kaynak/Epg.swift Kaynak/Disk.swift Test/main.swift -o /tmp/test
           /tmp/test
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
+        id: onbellek
         with:
-          path: iphone/Pods
-          key: pods-${{ hashFiles('iphone/Podfile') }}
+          path: |
+            iphone/Pods
+            ~/Library/Caches/CocoaPods
+          key: pods2-${{ hashFiles('iphone/Podfile') }}
       - name: Projeyi hazırla
         run: |
           which xcodegen || brew install xcodegen
           which pod || brew install cocoapods
           xcodegen generate
           pod install
+      - uses: actions/cache/save@v4
+        if: steps.onbellek.outputs.cache-hit != 'true'
+        with:
+          path: |
+            iphone/Pods
+            ~/Library/Caches/CocoaPods
+          key: pods2-${{ hashFiles('iphone/Podfile') }}
       - name: Simülatör için derle
         run: |
           set -o pipefail
@@ -40,7 +47,7 @@ jobs:
       - name: Simülatörde dene
         timeout-minutes: 25
         env:
-          EKRANLAR: benim canli film dizi liste oynat
+          EKRANLAR: canli benim liste listeici akis bolum oynat coklu cocuk
         run: bash Test/goruntu.sh
       - name: iPhone için derle
         if: ${{ !cancelled() && contains(github.event.head_commit.message, '[ipa]') }}

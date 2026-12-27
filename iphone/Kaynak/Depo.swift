@@ -16,7 +16,8 @@ final class Depo: ObservableObject {
         didSet {
             guard ayar != oldValue else { return }
             Disk.yaz(ayar, "ayarlar")
-            if ayar.gizli != oldValue.gizli || ayar.cocukAcik != oldValue.cocukAcik || ayar.cocukIzin != oldValue.cocukIzin {
+            if ayar.gizli != oldValue.gizli || ayar.cocukAcik != oldValue.cocukAcik || ayar.cocukIzin != oldValue.cocukIzin
+                || ayar.kapaliGizle != oldValue.kapaliGizle {
                 Task { await duzenle() }
             } else if ayar.favoriler != oldValue.favoriler || ayar.acikListe != oldValue.acikListe {
                 favorileriBul()
@@ -24,7 +25,11 @@ final class Depo: ObservableObject {
         }
     }
 
-    private var kanallar: [String: [Kanal]] = [:]
+    /// Taramada ya da izlerken açılmadığı görülen kanallar.
+    @Published private(set) var kapali = Set<String>()
+
+    private(set) var kanallar: [String: [Kanal]] = [:]
+    private var yedekDizini: [String: [Kanal]] = [:]
     private var seciliKimlikler = Set<String>()
     private var duzenlemeNo = 0
 
@@ -35,6 +40,7 @@ final class Depo: ObservableObject {
         benimKanallar = Disk.oku("favoriler") ?? []
         izlenenler = Disk.oku("izlenenler") ?? []
         sonKanallar = Disk.oku("sonkanallar") ?? []
+        kapali = Disk.oku("kapali") ?? []
         seciliKimlikler = Set(benimKanallar.map(\.id))
         Task { await ac() }
     }
@@ -71,6 +77,9 @@ final class Depo: ObservableObject {
         if !i.tumDiziler.isEmpty { p.append("\(i.tumDiziler.count) dizi") }
         return p.joined(separator: ", ")
     }
+
+    /// Gizlenenler dahil bütün canlı kanallar.
+    func canliKanallar(_ id: String) -> [Kanal] { (kanallar[id] ?? []).filter { Icerikler.tur($0) == .canli } }
 
     func kaynak(_ id: String) -> Kaynak? { kaynaklar.first { $0.id == id } }
 
@@ -183,8 +192,54 @@ final class Depo: ObservableObject {
     }
 
     var sonIzlenenler: [Kanal] {
-        guard let s = seciliListe else { return sonKanallar }
-        return sonKanallar.filter { $0.kaynakKimligi == s }
+        let s = seciliListe
+        return sonKanallar.filter { (s == nil || $0.kaynakKimligi == s) && izinli($0) }
+    }
+
+    // MARK: Çocuk modu
+
+    /// Çocuk modunda yalnızca izin verilen kategorilerdeki kanallar açılabilir.
+    func izinli(_ k: Kanal) -> Bool {
+        !ayar.cocukAcik || ayar.cocukIzin.contains(Icerikler.grupKimligi(k, Icerikler.tur(k)))
+    }
+    var gorunenBenim: [Kanal] { ayar.cocukAcik ? benimKanallar.filter(izinli) : benimKanallar }
+    var gorunenIzlenenler: [Izleme] { ayar.cocukAcik ? izlenenler.filter { izinli($0.kanal) } : izlenenler }
+
+    // MARK: Açılmayan kanallar ve yedek yayın
+
+    func durumKaydet(_ k: Kanal, acik: Bool) {
+        if acik { if kapali.contains(k.id) { kapali.remove(k.id) } } else { kapali.insert(k.id) }
+    }
+
+    func kapaliKaydet() {
+        Disk.yaz(kapali, "kapali")
+        if ayar.kapaliGizle { Task { await duzenle() } }
+    }
+
+    func yedekler(_ k: Kanal) -> [Kanal] {
+        guard ayar.yedekYayin else { return [] }
+        return (yedekDizini[Metin.kanalAnahtari(k.ad)] ?? []).filter { $0.id != k.id }
+            .sorted { !kapali.contains($0.id) && kapali.contains($1.id) }
+    }
+
+    // MARK: Benim TV'm grupları
+
+    func grupEkle(_ ad: String) {
+        let a = ad.trimmingCharacters(in: .whitespaces)
+        if !a.isEmpty, !ayar.benimGruplar.contains(a) { ayar.benimGruplar.append(a) }
+    }
+
+    func grupDegistir(_ eski: String, _ yeni: String?) {
+        let y = yeni?.trimmingCharacters(in: .whitespaces)
+        if y?.isEmpty == true || y == eski { return }
+        if let y, !ayar.benimGruplar.contains(y) { ayar.benimGruplar = ayar.benimGruplar.map { $0 == eski ? y : $0 } }
+        else { ayar.benimGruplar.removeAll { $0 == eski } }
+        benimKaydet(benimKanallar.map { k in
+            guard k.benimGrup == eski else { return k }
+            var d = k
+            d.benimGrup = y
+            return d
+        })
     }
 
     // MARK: Film ve dizi favorileri
@@ -243,15 +298,18 @@ final class Depo: ObservableObject {
         let hepsi = kaynaklar.map { ($0.id, kanallar[$0.id] ?? []) }
         let gizli = ayar.gizli
         let izinli = ayar.cocukAcik ? ayar.cocukIzin : nil
+        let kapaliOlan = ayar.kapaliGizle ? kapali : []
         let sonuc = await Task.detached {
-            var s = ["": Icerikler.hesapla(hepsi.flatMap { $0.1 }, gizli: gizli, izinli: izinli)]
+            let yedek = Icerikler.yedekler(hepsi.flatMap { $0.1 })
+            var s = ["": Icerikler.hesapla(hepsi.flatMap { $0.1 }, gizli: gizli, izinli: izinli, kapali: kapaliOlan)]
             for (id, liste) in hepsi {
-                s[id] = hepsi.count == 1 ? s[""] : Icerikler.hesapla(liste, gizli: gizli, izinli: izinli)
+                s[id] = hepsi.count == 1 ? s[""] : Icerikler.hesapla(liste, gizli: gizli, izinli: izinli, kapali: kapaliOlan)
             }
-            return s
+            return (s, yedek)
         }.value
         guard no == duzenlemeNo else { return }
-        icerikler = sonuc
+        icerikler = sonuc.0
+        yedekDizini = sonuc.1
         favorileriBul()
     }
 }

@@ -83,7 +83,8 @@ struct Icerikler: Sendable {
     }
 
     /// `izinli` doluysa yalnızca o kategoriler kalır (çocuk modu).
-    static func hesapla(_ kanallar: [Kanal], gizli: Set<String> = [], izinli: Set<String>? = nil) -> Icerikler {
+    static func hesapla(_ kanallar: [Kanal], gizli: Set<String> = [], izinli: Set<String>? = nil,
+                        kapali: Set<String> = []) -> Icerikler {
         var s = Icerikler()
         var sira: [String: Int] = [:]
         var grupSirasi: [String: Int] = [:]
@@ -94,7 +95,7 @@ struct Icerikler: Sendable {
                 grupSirasi[g] = s.gruplar.count
                 s.gruplar.append(GrupBilgi(id: g, ad: k.grup, tur: t, sayi: 1))
             }
-            if gizli.contains(g) || izinli?.contains(g) == false { continue }
+            if gizli.contains(g) || izinli?.contains(g) == false || kapali.contains(k.id) { continue }
             switch t {
             case .canli: s.tumCanli.append(k)
             case .film: s.tumFilmler.append(k)
@@ -135,6 +136,12 @@ struct Icerikler: Sendable {
             }
         }
         return sonuc
+    }
+
+    /// Aynı adlı canlı kanallar; biri açılmazsa öteki denenir.
+    static func yedekler(_ kanallar: [Kanal]) -> [String: [Kanal]] {
+        Dictionary(grouping: kanallar.filter { tur($0) == .canli }) { Metin.kanalAnahtari($0.ad) }
+            .filter { $0.value.count > 1 }
     }
 
     static func ara<T: Aranabilir>(_ liste: [T], _ metin: String) async -> [T] {

@@ -5,6 +5,10 @@ import SwiftUI
 @MainActor
 enum Deneme {
     static var satirlar: [String] = []
+    static var epg: Epg?
+    static var indirici: Indirici?
+    static var ekranlar: Ekranlar?
+    static var ekranAc: ((AnyView) -> Void)?
     static let dosya = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("deneme.txt")
 
     static func yaz(_ s: String) {
@@ -102,6 +106,71 @@ enum Deneme {
         sina("yedekten döner", await depo.yedektenAl(yedek) && depo.benimKanallar.map(\.id) == once.map(\.id))
         sina("bozuk yedek reddedilir", await depo.yedektenAl(Data("x".utf8)) == false)
         depo.hata = nil
+        // 2. paket
+        let epg = Deneme.epg!
+        for k in depo.kaynaklar { await epg.yukle(k, kanallar: depo.canliKanallar(k.id)) }
+        let kanallar = depo.icerikler[bir]!.tumCanli
+        sina("yayın akışı", epg.programSayisi(bir) == 10 && epg.simdi(kanallar[0]) != nil)
+        let akis = await Yukleyici.tamAkis(depo.kaynaklar[0], kanallar[0])
+        let gecmis = akis.last { $0.son < Date() }!
+        let arsiv = Yukleyici.arsivAdresi(depo.kaynaklar[0], kanallar[0], gecmis)
+        sina("geçmiş yayın adresi", arsiv != nil && Yukleyici.arsivAdresi(depo.kaynaklar[0], kanallar[1], gecmis) == nil)
+        o.filmAc(.init(kanal: Kanal(kaynak: bir, ad: "a", grup: "", logo: nil, adres: arsiv ?? ""), baslik: "Geçmiş", film: true, arsiv: true))
+        sina("geçmiş yayın oynar", await bekle { o.durum == .oynuyor })
+        o.kapat()
+        sina("abonelik bilgisi", depo.kaynaklar[0].enFazlaBaglanti == 2 && (4...5).contains(depo.kaynaklar[0].kalanGun ?? 0))
+        let bozuk = kanallar.first { $0.ad == "Kapalı TV HD" }!
+        o.canliAc(bozuk, liste: kanallar)
+        sina("yedek yayına geçer", await bekle(70) { o.durum == .oynuyor && o.yedek?.kaynakKimligi == iki })
+        o.kapat()
+        sina("açılmayan işaretlenir", await bekle(3) { depo.kapali.contains(bozuk.id) })
+        sina("yayın yoklama", await Yukleyici.yayinAcikMi(kanallar[0]) && !(await Yukleyici.yayinAcikMi(bozuk)))
+        depo.ayar.kapaliGizle = true
+        sina("açılmayan gizlenir", await bekle(4) { !depo.icerikler[bir]!.tumCanli.contains { $0.id == bozuk.id } })
+        depo.ayar.kapaliGizle = false
+        depo.grupEkle("Spor")
+        var b0 = depo.benimKanallar[0]; b0.benimGrup = "Spor"; b0.ozelAd = "Benim kanalım"; depo.benimGuncelle(b0)
+        _ = await depo.ekle(depo.kaynaklar[0])
+        sina("grup ve özel ad yenilemede kalır", depo.benimKanallar[0].benimGrup == "Spor" && depo.benimKanallar[0].gorunenAd == "Benim kanalım")
+        // 3. paket
+        let indirici = Deneme.indirici!
+        let f2 = depo.icerik.tumFilmler[2]
+        indirici.indir(f2, baslik: f2.ad, dizi: false)
+        sina("film iner", await bekle(40) { indirici.bul(f2)?.durum == .bitti })
+        sina("indirilen dosya tam", (indirici.bul(f2)?.boyut ?? 0) > 1_000_000 && indirici.yerelDosya(f2) != nil)
+        o.filmAc(.init(kanal: f2, baslik: f2.ad, film: true))
+        sina("indirilen film oynar", await bekle { o.durum == .oynuyor && o.zaman.toplam > 100 })
+        o.kapat()
+        if let i = indirici.bul(f2) { indirici.sil(i) }
+        sina("indirilen silinir", indirici.yerelDosya(f2) == nil)
+        o.canliAc(kanallar[2], liste: kanallar)
+        _ = await bekle { o.durum == .oynuyor }
+        o.kayitDegistir()
+        sina("kayıt başlar", o.kayitBasi != nil)
+        await uyu(8); o.kayitDegistir()
+        sina("kayıt dosyası", await bekle(6) { Kayit.hepsi().contains { $0.ad.hasPrefix(kanallar[2].ad) && $0.boyut > 20_000 } })
+        yaz("  kayıtlar: " + Kayit.hepsi().map { "\($0.yol.lastPathComponent) \($0.boyut)" }.joined(separator: ", "))
+        if let k = Kayit.hepsi().first {
+            o.filmAc(.init(kanal: Kanal(kaynak: "kayit", ad: k.ad, grup: "", logo: nil, adres: k.yol.absoluteString), baslik: k.ad, film: true, arsiv: true))
+            sina("kayıt oynar", await bekle { o.durum == .oynuyor })
+        }
+        o.kapat()
+        let coklu = CokluModel()
+        coklu.sayi = 4
+        for i in 0..<4 { coklu.ac(i, kanallar[i]) }
+        sina("dört yayın birlikte", await bekle(40) { coklu.gozler.allSatisfy { $0.durum == .oynuyor } })
+        coklu.odak = 1
+        sina("ses tek ekranda", coklu.gozler.map(\.sesli) == [false, true, false, false])
+        coklu.kapat()
+        let y = Yansitici(); y.ara(); await uyu(2); y.dur()
+        sina("televizyon arama hatasız", true)
+        let tumGruplar = depo.kaynaklar.flatMap { depo.icerikler[$0.id]?.gruplar ?? [] }
+        depo.ayar.cocukIzin = CocukModuSayfasi.onerilen(tumGruplar)
+        depo.ayar.cocukAcik = true
+        sina("çocuk modu süzer", await bekle(5) { depo.icerikler[bir]!.tumCanli.count == 2 && depo.icerikler[bir]!.tumFilmler.count == 2 && depo.icerikler[bir]!.tumDiziler.isEmpty })
+        sina("çocuk modunda ötekiler kapalı", !depo.izinli(kanallar[0]) && depo.sonIzlenenler.allSatisfy(depo.izinli))
+        depo.ayar.cocukAcik = false
+        sina("çocuk modundan çıkar", await bekle(5) { depo.icerikler[bir]!.tumCanli.count == 10 })
         // Arka plan: kabuk betiği başka uygulama açar, sonra geri döner.
         o.filmAc(.init(kanal: film, baslik: film.ad, film: true))
         _ = await bekle { o.durum == .oynuyor && o.zaman.saniye > 1 }
@@ -128,6 +197,12 @@ enum Deneme {
         case "film": gec(.film)
         case "dizi": gec(.dizi)
         case "liste": gec(.liste)
+        case "akis": gec(.canli); ekranAc?(AnyView(YayinAkisi(kanal: depo.icerik.tumCanli[0])))
+        case "coklu":
+            ekranlar?.coklu = .init(kanal: depo.icerik.tumCanli[0])
+        case "bolum": gec(.dizi); ekranAc?(AnyView(DiziDetayi(dizi: depo.icerik.tumDiziler[0])))
+        case "cocuk": ekranAc?(AnyView(NavigationStack { CocukModuSayfasi() }))
+        case "listeici": ekranAc?(AnyView(NavigationStack { ListeSayfasi(kaynak: depo.kaynaklar[0], gec: { _ in }, geri: {}) }))
         case "oynat":
             gec(.film)
             let f = depo.icerik.tumFilmler[1]

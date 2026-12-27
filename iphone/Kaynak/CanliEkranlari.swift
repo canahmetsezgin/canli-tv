@@ -31,13 +31,17 @@ struct EkleDugmesi: View {
 
 struct KanalSatiri: View {
     @EnvironmentObject private var depo: Depo
+    @EnvironmentObject private var epg: Epg
     let no: Int
     let kanal: Kanal
     var secili = false
-    var ekle = true
+    /// Artı düğmesinin yerine geçen görünüm.
+    var son: AnyView?
     let ac: () -> Void
 
     var body: some View {
+        let program = epg.simdi(kanal)
+        let kapali = depo.kapali.contains(kanal.id)
         HStack(spacing: 0) {
             Button(action: ac) {
                 HStack(spacing: 10) {
@@ -46,8 +50,9 @@ struct KanalSatiri: View {
                     Logo(kanal: kanal)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(kanal.gorunenAd).font(.body.weight(.semibold)).foregroundStyle(Renk.yazi).lineLimit(1)
-                        Text([kanal.grup, depo.listeAdi(kanal)].compactMap { $0 }.joined(separator: " · "))
-                            .font(.subheadline).foregroundStyle(Renk.soluk).lineLimit(1)
+                        Text(kapali ? "Son denemede açılmadı" : program?.ad ?? altYazi)
+                            .font(.subheadline).foregroundStyle(kapali ? Renk.kirmizi : Renk.soluk).lineLimit(1)
+                        if let program, !kapali { IlerlemeCubugu(oran: program.oran).frame(maxWidth: 220).padding(.top, 3) }
                     }
                     Spacer(minLength: 0)
                 }
@@ -55,7 +60,7 @@ struct KanalSatiri: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            if ekle { EkleDugmesi(kanal: kanal) }
+            if let son { son } else { EkleDugmesi(kanal: kanal) }
         }
         .padding(.leading, 14).padding(.trailing, 6)
         .listRowInsets(EdgeInsets())
@@ -63,6 +68,8 @@ struct KanalSatiri: View {
         .listRowSeparatorTint(Renk.cizgi)
         .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
     }
+
+    private var altYazi: String { [kanal.grup, depo.listeAdi(kanal)].compactMap { $0 }.joined(separator: " · ") }
 }
 
 /// Arama, kategoriler ve kanal listesi. Canlı TV sekmesi ve kanal ekleme ekranı bunu kullanır.
@@ -152,78 +159,3 @@ struct ListeYok: View {
     }
 }
 
-struct BenimTvEkrani: View {
-    @EnvironmentObject private var depo: Depo
-    @EnvironmentObject private var oynatici: Oynatici
-    let listeEkle: () -> Void
-    @State private var secAcik = false
-    @State private var duzen: EditMode = .inactive
-
-    var body: some View {
-        Group {
-            if depo.kaynaklar.isEmpty {
-                ListeYok(baslik: "", listeEkle: listeEkle)
-            } else {
-                VStack(spacing: 10) {
-                    HStack(spacing: 8) {
-                        Text("Benim TV'm").font(.title2.bold()).foregroundStyle(Renk.yazi)
-                        Spacer()
-                        if !depo.benimKanallar.isEmpty {
-                            Button(duzen == .active ? "Bitti" : "Düzenle") {
-                                withAnimation { duzen = duzen == .active ? .inactive : .active }
-                            }
-                            .buttonStyle(Dugme())
-                        }
-                        Button("+ Ekle") { secAcik = true }.buttonStyle(Dugme(ana: true))
-                    }
-                    .padding(.horizontal, 14)
-                    if depo.benimKanallar.isEmpty {
-                        Spacer()
-                        Bos(baslik: "Kendi kanal listeni kur",
-                            aciklama: "Ekle'ye dokun, bütün listelerinden istediğin kanalları seç. Hepsi burada, istediğin sırayla durur.")
-                        Spacer()
-                    } else {
-                        List {
-                            ForEach(Array(depo.benimKanallar.enumerated()), id: \.element.id) { i, k in
-                                KanalSatiri(no: i + 1, kanal: k, secili: k.id == oynatici.simdi?.kanal.id, ekle: false) {
-                                    oynatici.canliAc(k, liste: depo.benimKanallar)
-                                }
-                            }
-                            .onMove { depo.benimTasi(depo.benimKanallar, $0, $1) }
-                            .onDelete { s in depo.benimSil(s.map { depo.benimKanallar[$0] }) }
-                        }
-                        .listStyle(.plain).scrollContentBackground(.hidden)
-                        .environment(\.editMode, $duzen)
-                    }
-                }
-                .padding(.top, 10)
-            }
-        }
-        .background(Renk.zemin)
-        .onChange(of: depo.benimKanallar.isEmpty) { bos in if bos { duzen = .inactive } }
-        .sheet(isPresented: $secAcik) { KanalSec() }
-    }
-}
-
-/// Dokunulan her kanal Benim TV'm'e eklenir ya da çıkarılır; ekran açık kalır.
-struct KanalSec: View {
-    @EnvironmentObject private var depo: Depo
-    @Environment(\.dismiss) private var kapat
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                VStack(alignment: .leading) {
-                    Text("Kanal ekle").font(.title2.bold()).foregroundStyle(Renk.yazi)
-                    Text("Benim TV'mde \(depo.benimKanallar.count) kanal var")
-                        .font(.subheadline).foregroundStyle(Renk.soluk)
-                }
-                Spacer()
-                Button("Bitti") { kapat() }.buttonStyle(Dugme(ana: true))
-            }
-            .padding(.horizontal, 14).padding(.top, 18)
-            KanalGezgini { k, _ in depo.benimDegistir(k) }
-        }
-        .background(Renk.zemin.ignoresSafeArea())
-    }
-}

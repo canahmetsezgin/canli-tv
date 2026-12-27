@@ -17,13 +17,19 @@ final class Oynatici: NSObject, ObservableObject, VLCMediaPlayerDelegate {
         let baslik: String
         let film: Bool
         var dizi = false
+        /// Geçmiş yayın; kaldığı yer saklanmaz.
+        var arsiv = false
     }
 
     @Published private(set) var simdi: Is?
     @Published private(set) var liste: [Is] = []
     @Published private(set) var durum: Durum = .yukleniyor
     @Published private(set) var sessiz = false
+    /// Asıl yayın açılmadığında oynayan aynı adlı kanal.
+    @Published private(set) var yedek: Kanal?
     @Published var tamEkran = false
+    @Published private(set) var televizyon: String?
+    @Published private(set) var kayitBasi: Date?
     @Published private(set) var uyku: Date?
     @Published var boyut = Boyut.sigdir { didSet { boyutUygula(); boyutDegisti?(boyut) } }
 
@@ -33,6 +39,9 @@ final class Oynatici: NSObject, ObservableObject, VLCMediaPlayerDelegate {
     var kanalAcildi: ((Kanal) -> Void)?
     var boyutDegisti: ((Boyut) -> Void)?
     var arkaPlanSes = true
+    var yerelDosya: ((Kanal) -> URL?)?
+    var yedekBul: ((Kanal) -> [Kanal])?
+    var durumBildir: ((Kanal, Bool) -> Void)?
 
     private let vlc = VLCMediaPlayer()
     private var deneme = 0
@@ -40,6 +49,8 @@ final class Oynatici: NSObject, ObservableObject, VLCMediaPlayerDelegate {
     private var baslangic = 0.0
     private var sonKayit = 0.0
     private var uykuSayaci: Timer?
+    private var denenenler = Set<String>()
+    private var kayitAdi = ""
     private var arkaPlanda = false
     private var goruntuIzi: Int32 = -1
 
@@ -98,6 +109,38 @@ final class Oynatici: NSObject, ObservableObject, VLCMediaPlayerDelegate {
         MPNowPlayingInfoCenter.default().nowPlayingInfo = b
     }
 
+    // MARK: Televizyon ve kayıt
+
+    func gonder(_ cihaz: VLCRendererItem?) {
+        kayitDurdur()
+        let an = film ? zaman.saniye : 0
+        vlc.stop()
+        _ = vlc.setRendererItem(cihaz)
+        televizyon = cihaz?.name
+        guard simdi != nil else { return }
+        deneme = 0
+        baslangic = an
+        baglan()
+    }
+
+    func kayitDegistir() {
+        if kayitBasi != nil { kayitDurdur(); return }
+        guard let simdi, !film, durum == .oynuyor else { return }
+        kayitAdi = simdi.baslik
+        if vlc.startRecording(atPath: Disk.kayitlar.path) { kayitBasi = Date() }
+    }
+
+    private func kayitDurdur() {
+        guard kayitBasi != nil else { return }
+        _ = vlc.stopRecording()
+        kayitBasi = nil
+    }
+
+    func mediaPlayer(_ player: VLCMediaPlayer, recordingStoppedAtPath path: String) {
+        let ad = kayitAdi
+        DispatchQueue.main.async { Kayit.adlandir(path, kanal: ad, tarih: Date()) }
+    }
+
     // MARK: Uyku zamanlayıcısı
 
     func uykuKur(_ dakika: Int?) {
@@ -139,15 +182,18 @@ final class Oynatici: NSObject, ObservableObject, VLCMediaPlayerDelegate {
 
     func filmAc(_ i: Is, liste: [Is] = [], baslangic: Double = 0) {
         ac(i, liste: liste.isEmpty ? [i] : liste, baslangic: baslangic)
-        dondur(.landscapeRight)
+        Self.dondur(.landscapeRight)
     }
 
     private func ac(_ i: Is, liste: [Is], baslangic: Double = 0) {
         kaydet()
+        kayitDurdur()
         self.liste = liste
         simdi = i
         self.baslangic = baslangic
         deneme = 0
+        yedek = nil
+        denenenler = []
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         try? AVAudioSession.sharedInstance().setActive(true)
         UIApplication.shared.isIdleTimerDisabled = true
@@ -156,16 +202,19 @@ final class Oynatici: NSObject, ObservableObject, VLCMediaPlayerDelegate {
     }
 
     func kapat() {
+        guard simdi != nil else { return }
         kaydet()
+        kayitDurdur()
         zamanlayici?.invalidate()
         vlc.stop()
+        if televizyon != nil { _ = vlc.setRendererItem(nil); televizyon = nil }
         simdi = nil
         liste = []
         tamEkran = false
         UIApplication.shared.isIdleTimerDisabled = false
         kumandaBilgisi()
         uykuKur(nil)
-        dondur(.portrait)
+        Self.dondur(.portrait)
     }
 
     func gec(_ adim: Int) {
@@ -176,6 +225,8 @@ final class Oynatici: NSObject, ObservableObject, VLCMediaPlayerDelegate {
 
     func tekrarDene() {
         deneme = 0
+        yedek = nil
+        denenenler = []
         baslangic = zaman.saniye
         baglan()
     }
@@ -228,15 +279,15 @@ final class Oynatici: NSObject, ObservableObject, VLCMediaPlayerDelegate {
 
     // MARK: Ekran
 
-    func buyut() { tamEkran = true; dondur(.landscapeRight) }
+    func buyut() { tamEkran = true; Self.dondur(.landscapeRight) }
 
     func kucult() {
         if film { kapat(); return }
         tamEkran = false
-        dondur(.portrait)
+        Self.dondur(.portrait)
     }
 
-    private func dondur(_ yon: UIInterfaceOrientationMask) {
+    static func dondur(_ yon: UIInterfaceOrientationMask) {
         guard UIDevice.current.userInterfaceIdiom == .phone else { return }
         UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?
             .requestGeometryUpdate(.iOS(interfaceOrientations: yon)) { _ in }
@@ -244,6 +295,7 @@ final class Oynatici: NSObject, ObservableObject, VLCMediaPlayerDelegate {
 
     func arkaPlan() {
         guard simdi != nil else { return }
+        if televizyon != nil { return }
         if arkaPlanSes, durum == .oynuyor {
             // Ekran görünmezken görüntü çözülemez; yalnızca ses sürer.
             goruntuIzi = vlc.currentVideoTrackIndex
@@ -253,13 +305,14 @@ final class Oynatici: NSObject, ObservableObject, VLCMediaPlayerDelegate {
         } else if film {
             if durum == .oynuyor { duraklatDevam() }
         } else {
+            kayitDurdur()
             zamanlayici?.invalidate()
             vlc.stop()
         }
     }
 
     func onPlan() {
-        guard simdi != nil else { return }
+        guard simdi != nil, televizyon == nil else { return }
         if arkaPlanda {
             arkaPlanda = false
             if durum == .oynuyor || durum == .duraklatildi, goruntuIzi != -1 {
@@ -276,21 +329,22 @@ final class Oynatici: NSObject, ObservableObject, VLCMediaPlayerDelegate {
 
     private func baglan() {
         guard let simdi else { return }
+        let kanal = yedek ?? simdi.kanal
         durum = .yukleniyor
         zaman.saniye = baslangic
         zaman.toplam = 0
         sonKayit = baslangic
         zamanlayici?.invalidate()
-        guard let url = URL(string: simdi.kanal.adres) else { durum = .hata; return }
+        guard let url = yerelDosya?(kanal) ?? URL(string: kanal.adres) else { durum = .hata; return }
         let medya = VLCMedia(url: url)
         medya.addOption(":network-caching=1500")
         medya.addOption(":http-reconnect")
-        medya.addOption(":http-user-agent=" + (simdi.kanal.userAgent ?? Yukleyici.userAgent))
-        if let r = simdi.kanal.referer { medya.addOption(":http-referrer=" + r) }
+        medya.addOption(":http-user-agent=" + (kanal.userAgent ?? Yukleyici.userAgent))
+        if let r = kanal.referer { medya.addOption(":http-referrer=" + r) }
         if baslangic > 0 { medya.addOption(":start-time=\(Int(baslangic))") }
         vlc.media = medya
         vlc.play()
-        zamanlayici = Timer.scheduledTimer(withTimeInterval: 20, repeats: false) { [weak self] _ in
+        zamanlayici = Timer.scheduledTimer(withTimeInterval: film ? 25 : 15, repeats: false) { [weak self] _ in
             guard let self, self.durum == .yukleniyor else { return }
             self.koptu()
         }
@@ -298,8 +352,21 @@ final class Oynatici: NSObject, ObservableObject, VLCMediaPlayerDelegate {
 
     /// Yayın koparsa iki kez kendisi yeniden bağlanır, sonra hata gösterir.
     private func koptu() {
+        kayitDurdur()
         zamanlayici?.invalidate()
         guard deneme < 2 else {
+            if !film, let asil = simdi?.kanal {
+                denenenler.insert((yedek ?? asil).id)
+                durumBildir?(yedek ?? asil, false)
+                if let y = yedekBul?(asil).first(where: { !denenenler.contains($0.id) }) {
+                    yedek = y
+                    deneme = 1
+                    durum = .yukleniyor
+                    vlc.stop()
+                    baglan()
+                    return
+                }
+            }
             durum = .hata
             vlc.stop()
             return
@@ -315,13 +382,14 @@ final class Oynatici: NSObject, ObservableObject, VLCMediaPlayerDelegate {
     }
 
     private func kaydet() {
-        guard let simdi, simdi.film, zaman.toplam > 0 else { return }
+        guard let simdi, simdi.film, !simdi.arsiv, zaman.toplam > 0 else { return }
         sonKayit = zaman.saniye
         ilerlemeKaydet?(Izleme(kanal: simdi.kanal, baslik: simdi.baslik, dizi: simdi.dizi,
                                saniye: zaman.saniye, toplam: zaman.toplam))
     }
 
     private func bitti() {
+        if simdi?.arsiv == true, zaman.saniye > 5 { kapat(); return }
         guard film, zaman.toplam > 0, zaman.saniye / zaman.toplam > 0.9 else { koptu(); return }
         zaman.saniye = zaman.toplam
         if let i = sira, liste.indices.contains(i + 1) { gec(1) } else { kapat() }
@@ -349,6 +417,7 @@ final class Oynatici: NSObject, ObservableObject, VLCMediaPlayerDelegate {
                 self.vlc.audio?.isMuted = self.sessiz
                 self.boyutUygula()
                 self.kumandaBilgisi()
+                if !self.film, let k = self.yedek ?? self.simdi?.kanal { self.durumBildir?(k, true) }
                 if self.arkaPlanda { self.vlc.currentVideoTrackIndex = -1 }
             }
             guard self.film else { return }

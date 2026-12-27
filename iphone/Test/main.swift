@@ -37,3 +37,15 @@ bekle(i.tumDiziler[0].bolumler.count == 2 && i.tumDiziler[0].bolumler[0].no == 2
 bekle(i.tumDiziler[1].bolumler[0].sezon == 2 && i.tumDiziler[1].bolumler[0].no == 14, "Türkçe sezon ve bölüm")
 bekle(i.tumDiziler[2].xtreamNo == "44", "sunucudan gelen dizi")
 bekle(Metin.sure(3725) == "1:02:05" && Metin.sure(65) == "1:05", "süre yazımı")
+bekle(Metin.kanalAnahtari("TR: Kanal Ege FHD") == Metin.kanalAnahtari("Kanal Ege (HD)"), "aynı kanalı tanıma")
+bekle(Metin.kanalAnahtari("Kanal 1") != Metin.kanalAnahtari("Kanal 2"), "farklı kanalı karıştırmama")
+let x = XmltvOkuyucu.oku(Data("""
+<tv><channel id="E1"><display-name>Kanal</display-name></channel><channel id="z"><display-name>Yok</display-name></channel>
+<programme start="20261227180000 +0300" stop="20261227190000 +0300" channel="E1"><title>Bir &amp; İki</title></programme>
+<programme start="20261227180000 +0300" stop="20261227190000 +0300" channel="z"><title>X</title></programme></tv>
+""".utf8), kanallar: [deneme("Kanal HD", "http://a/1.ts")], simdi: Date(timeIntervalSince1970: 1_798_383_600))
+bekle(x.programlar.count == 1 && x.programlar["e1"]?.first?.ad == "Bir & İki", "yayın akışı okuma")
+bekle(x.programlar["e1"]?.first?.bas == Date(timeIntervalSince1970: 1_798_383_600), "yayın akışı saat dilimi")
+let gz = Data(base64Encoded: "H4sIAMVrMWsC/8tNLcpITEpUqEysPLIxTyEx+8jGo/OPbAQA8Oh9bhcAAAA=")!
+bekle(String(decoding: XmltvOkuyucu.gzipAc(gz), as: UTF8.self) == "merhaba yayın akışı", "gz açma")
+bekle(M3UOkuyucu.epgAdresi("#EXTM3U x-tvg-url=\"http://a/e.xml.gz\"\n") == "http://a/e.xml.gz", "listedeki akış adresi")

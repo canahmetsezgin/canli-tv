@@ -57,6 +57,8 @@ struct Kaynak: Identifiable, Codable, Hashable {
     var enFazlaBaglanti: Int?
 
     static let guncelSurum = 3
+
+    var kalanGun: Int? { bitis.map { Int(floor($0.timeIntervalSinceNow / 86400)) } }
 }
 
 enum Boyut: String, Codable, CaseIterable, Identifiable {
@@ -76,6 +78,7 @@ struct Ayarlar: Codable, Equatable {
     var cocukAcik = false
     var cocukPin: String?
     var cocukIzin: Set<String> = []
+    var benimGruplar: [String] = []
 
     static let tumListeler = "tum"
 
@@ -94,6 +97,7 @@ struct Ayarlar: Codable, Equatable {
         cocukAcik = al(.cocukAcik, false)
         cocukPin = (try? k.decodeIfPresent(String.self, forKey: .cocukPin)) ?? nil
         cocukIzin = al(.cocukIzin, [])
+        benimGruplar = al(.benimGruplar, [])
     }
 }
 
@@ -108,10 +112,13 @@ struct Yedek: Codable {
     var dosyaListeleri: [String: [Kanal]]
 }
 
-struct Program: Hashable {
+struct Program: Hashable, Codable, Sendable {
     let ad: String
     let bas: Date
     let son: Date
+    var aciklama: String?
+    /// Sunucunun kendi saatiyle başlangıç; geçmiş yayın adresinde kullanılır.
+    var hamBas: String?
     var oran: Double { Date().timeIntervalSince(bas) / max(son.timeIntervalSince(bas), 1) }
 }
 
@@ -146,6 +153,16 @@ enum Metin {
         s.replacingOccurrences(of: "İ", with: "i")
             .replacingOccurrences(of: "ı", with: "i")
             .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US"))
+    }
+
+    private static let nitelikler: Set<String> = ["hd", "fhd", "uhd", "4k", "8k", "sd", "hq", "hevc", "h265", "h264", "x265",
+                                                  "raw", "1080p", "720p", "tr", "turk", "turkiye", "yedek", "backup", "50fps", "60fps"]
+
+    /// "TR: Kanal D FHD" ile "Kanal D (HD)" aynı kanal sayılır.
+    static func kanalAnahtari(_ ad: String) -> String {
+        let parcalar = sade(ad).components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
+        let oz = parcalar.filter { !nitelikler.contains($0) }
+        return (oz.isEmpty ? parcalar : oz).joined(separator: " ")
     }
 
     /// Eski Türkçe listeler UTF-8 yerine Windows-1254 ile kaydedilmiş olabilir.

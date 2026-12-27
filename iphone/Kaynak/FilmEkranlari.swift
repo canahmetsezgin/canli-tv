@@ -166,7 +166,7 @@ struct FilmlerEkrani: View {
         } else {
             AfisGezgini(ipucu: "Film ara", gruplar: depo.icerik.filmler, hepsi: depo.icerik.tumFilmler,
                         favoriler: depo.favoriFilmler,
-                        devam: depo.izlenenler.filter { !$0.dizi },
+                        devam: depo.gorunenIzlenenler.filter { !$0.dizi },
                         devamEt: { i in
                             oynatici.filmAc(.init(kanal: i.kanal, baslik: i.baslik, film: true), baslangic: i.saniye)
                         },
@@ -220,6 +220,7 @@ struct FilmDetayi: View {
                         Button { oynat(0) } label: { Label("Oynat", systemImage: "play.fill") }
                             .buttonStyle(Dugme(ana: true))
                     }
+                    if !depo.ayar.cocukAcik { IndirDugmesi(kanal: film, baslik: film.ad, dizi: false) }
                 }
             }
             .padding(20)
@@ -250,7 +251,7 @@ struct DizilerEkrani: View {
         } else {
             AfisGezgini(ipucu: "Dizi ara", gruplar: depo.icerik.diziler, hepsi: depo.icerik.tumDiziler,
                         favoriler: depo.favoriDiziler,
-                        devam: depo.izlenenler.filter(\.dizi),
+                        devam: depo.gorunenIzlenenler.filter(\.dizi),
                         devamEt: { i in
                             oynatici.filmAc(.init(kanal: i.kanal, baslik: i.baslik, film: true, dizi: true),
                                             baslangic: i.saniye)
@@ -309,20 +310,23 @@ struct DiziDetayi: View {
 
     private func satir(_ b: Bolum) -> some View {
         let i = depo.izleme(b.kanal)
-        return Button { oynat(b, i?.saniye ?? 0) } label: {
-            VStack(spacing: 8) {
-                HStack(spacing: 12) {
-                    Text("\(b.no)").font(.numara(26)).foregroundStyle(Renk.sari).frame(minWidth: 34, alignment: .leading)
-                    Text(b.baslik).foregroundStyle(Renk.yazi).lineLimit(2).multilineTextAlignment(.leading)
-                    Spacer()
-                    Image(systemName: "play.fill").foregroundStyle(Renk.soluk)
+        return HStack(spacing: 0) {
+            Button { oynat(b, i?.saniye ?? 0) } label: {
+                VStack(spacing: 8) {
+                    HStack(spacing: 12) {
+                        Text("\(b.no)").font(.numara(26)).foregroundStyle(Renk.sari).frame(minWidth: 34, alignment: .leading)
+                        Text(b.baslik).foregroundStyle(Renk.yazi).lineLimit(2).multilineTextAlignment(.leading)
+                        Spacer()
+                        Image(systemName: "play.fill").foregroundStyle(Renk.soluk)
+                    }
+                    if let i { IlerlemeCubugu(oran: i.saniye / max(i.toplam, 1)) }
                 }
-                if let i { IlerlemeCubugu(oran: i.saniye / max(i.toplam, 1)) }
+                .frame(minHeight: 56).contentShape(Rectangle())
             }
-            .frame(minHeight: 56).contentShape(Rectangle())
-            .overlay(alignment: .bottom) { Renk.cizgi.frame(height: 1) }
+            .buttonStyle(.plain)
+            if !depo.ayar.cocukAcik { IndirDugmesi(kanal: b.kanal, baslik: isYap(b).baslik, dizi: true) }
         }
-        .buttonStyle(.plain)
+        .overlay(alignment: .bottom) { Renk.cizgi.frame(height: 1) }
     }
 
     private func isYap(_ b: Bolum) -> Oynatici.Is {
