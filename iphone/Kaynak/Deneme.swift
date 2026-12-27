@@ -124,7 +124,8 @@ enum Deneme {
         sina("yedek yayına geçer", await bekle(70) { o.durum == .oynuyor && o.yedek?.kaynakKimligi == iki })
         o.kapat()
         sina("açılmayan işaretlenir", await bekle(3) { depo.kapali.contains(bozuk.id) })
-        sina("yayın yoklama", await Yukleyici.yayinAcikMi(kanallar[0]) && !(await Yukleyici.yayinAcikMi(bozuk)))
+        let y1 = await Yukleyici.yayinAcikMi(kanallar[0]), y2 = await Yukleyici.yayinAcikMi(bozuk)
+        sina("yayın yoklama", y1 && !y2)
         depo.ayar.kapaliGizle = true
         sina("açılmayan gizlenir", await bekle(4) { !depo.icerikler[bir]!.tumCanli.contains { $0.id == bozuk.id } })
         depo.ayar.kapaliGizle = false
