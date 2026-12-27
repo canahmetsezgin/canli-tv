@@ -354,7 +354,7 @@ async function ytOynat(y,kod){const c=y.c,t=y.tok;
  f.src=`https://www.youtube.com/embed/${id?id+'?':'live_stream?channel='+c.yt+'&'}enablejsapi=1&autoplay=1&controls=0&disablekb=1&fs=0&iv_load_policy=3&playsinline=1&rel=0&hl=tr&mute=${y===yuvalar[etkin]&&!sessiz?0:1}&origin=${encodeURIComponent(location.origin)}`;y.d.insertBefore(f,y.tag);if(y===yuvalar[etkin])bilgi();
  ytApi().then(YT=>{if(y.fr!==f)return;const p=new YT.Player(f,{events:{onReady(){if(y.fr!==f)return;y.yt=p;if(y.yon)ytBasla(y);else p.stopVideo()},
   onError(e){if(y.fr!==f||!y.yon)return;const k=e?.data??0;if(y.ytId&&k!==153)ytOynat(y,k);else kapat(y,y.ytKod||k)}}})}).catch(()=>{if(t===y.tok)kapat(y,0)})}
-function siteOynat(y){const c=y.c;clearTimeout(y.zam);y.msg.hidden=true;y.d.classList.add('cer');const f=y.sf=document.createElement('iframe');f.className='sf';f.title=c.ad+' resmî oynatıcısı';f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';f.allowFullscreen=true;
+function siteOynat(y){const c=y.c;$('unm').hidden=true;clearTimeout(y.zam);y.msg.hidden=true;y.d.classList.add('cer');const f=y.sf=document.createElement('iframe');f.className='sf';f.title=c.ad+' resmî oynatıcısı';f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';f.allowFullscreen=true;
  f.setAttribute('sandbox','allow-scripts allow-same-origin allow-forms allow-presentation');f.src=SITE[c.k];y.d.insertBefore(f,y.tag)}
 function bosalt(y){y.tok++;y.sf?.remove();y.sf=null;y.d.classList.remove('cer');bosYt(y);clearTimeout(y.zam);y.hls?.destroy();y.hls=null;y.v.pause();y.v.removeAttribute('src');y.v.load();y.c=null;y.tag.hidden=true}
 function bosMesaj(y){y.msg.className='msg';y.msg.innerHTML='<p>Bu ekrana kanal seç</p>';y.msg.hidden=false}
