@@ -186,6 +186,9 @@ body.wide #info{align-content:center}body.wide #ctl{grid-column:1/-1;grid-row:3;
       <input id="mFile" type="file" multiple hidden>
       <details style="margin-top:10px"><summary style="min-height:40px;cursor:pointer">Metin olarak yapıştır</summary><div class="stackf"><textarea id="mTxt" class="f" aria-label="Liste metni" placeholder="#EXTM3U&#10;#EXTINF:-1 group-title=&quot;Haber&quot;,Kanal adı&#10;https://…/yayin.m3u8"></textarea><button class="b" id="mTxtB">Metni ekle</button></div></details>
       <p class="st" id="mSt" role="status"></p><div id="lists"></div></section>
+    <section><h2>Abonelikle giriş</h2><p>IPTV aboneliğin sunucu, kullanıcı adı ve şifre verdiyse (Xtream) buraya yaz. Bilgiler yalnızca bu cihazda saklanır ve yalnızca yazdığın sunucuya gönderilir.</p>
+      <form id="fx" autocomplete="off"><input id="xS" class="f" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Sunucu: https://ornek.com:443" aria-label="Sunucu adresi"><input id="xU" class="f" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Kullanıcı adı" aria-label="Kullanıcı adı"><input id="xP" class="f" type="password" autocomplete="off" placeholder="Şifre" aria-label="Şifre">
+      <div class="two"><button class="b">Giriş yap ve yükle</button></div></form><p class="st" id="xSt" role="status"></p></section>
     <section><h2>Tek kanal ekle</h2><form id="fk"><input id="kAd" class="f" placeholder="Kanal adı" autocomplete="off" aria-label="Kanal adı"><input id="kUrl" class="f" type="url" inputmode="url" placeholder="https://… .m3u8 yayın adresi" autocomplete="off" aria-label="Yayın adresi"><div class="two"><button class="b">Kanalı ekle</button></div></form><p class="st" id="kSt" role="status"></p></section>
     <section><h2>Hazır kanallar</h2><p>Yalnızca kendi listeni görmek istersen programla gelen kanalları gizleyebilirsin.</p><button class="b" id="hzB"></button></section>
     <section><h2>Yayın akışı kaynağı</h2><p>Akış bilgisi hazır bir kaynaktan gelir. IPTV sağlayıcın ayrı bir XMLTV adresi verdiyse buraya yaz, ikisi birlikte kullanılır.</p>
@@ -626,16 +629,28 @@ $('mPan').onclick=async()=>{let t='';try{t=(await navigator.clipboard.readText()
 $('fk').onsubmit=async e=>{e.preventDefault();const u=$('kUrl').value.trim(),ad=$('kAd').value.trim(),st=(t,k)=>{$('kSt').textContent=t;$('kSt').className='st '+k};let h;try{h=new URL(u)}catch{}
  if(!h||!/^https?:$/.test(h.protocol))return st('Yayın adresini https:// ile başlayarak yaz.','bad');let l=listeler.find(l=>l.id==='tek');if(!l)listeler.push(l={id:'tek',ad:'Eklediklerim',kanallar:[],epg:''});
  const k='tek:'+u;l.kanallar=l.kanallar.filter(c=>c.k!==k);l.kanallar.push({k,ad:ad||h.hostname,g:'Eklediklerim',u});await listeKaydet();$('fk').reset();hzCiz();st('');grup='L:tek';git('C');oynat(sira.get(k))};
+/* Xtream: abonelik bilgileriyle canlı kanalları alır */
+const xDurum=(t,k)=>{$('xSt').textContent=t;$('xSt').className='st '+(k||'')};
+async function xtream(x,eski){const q=`username=${encodeURIComponent(x.u)}&password=${encodeURIComponent(x.p)}`,al1=async a=>{const r=await fetch(`${x.s}/player_api.php?${q}${a?'&action='+a:''}`,{signal:AbortSignal.timeout(25000),referrerPolicy:'no-referrer'});if(r.status===401||r.status===403)throw Error('giris');if(!r.ok)throw Error('kod '+r.status);return r.json()};
+ xDurum('Giriş yapılıyor');
+ try{const h=(await al1())?.user_info;if(!h||+h.auth===0)throw Error('giris');if(h.status&&!/^active$/i.test(h.status))throw Error('bitti');
+  xDurum('Kanallar alınıyor');const [g,k]=await Promise.all([al1('get_live_categories').catch(()=>[]),al1('get_live_streams')]);
+  const G=new Map((Array.isArray(g)?g:[]).map(c=>[String(c.category_id),c.category_name])),ad=new URL(x.s).hostname,id=eski?.id||'l'+Date.now();
+  const kanallar=(Array.isArray(k)?k:[]).filter(c=>c.stream_id).map(c=>{const u=`${x.s}/live/${encodeURIComponent(x.u)}/${encodeURIComponent(x.p)}/${c.stream_id}.m3u8`;return{k:`${id}:${c.stream_id}`,ad:String(c.name||c.stream_id).trim(),g:G.get(String(c.category_id))||ad,u,tid:c.epg_channel_id||undefined,l:c.stream_icon||undefined}});
+  if(!kanallar.length)throw Error('bos');const l={id,ad:eski?.ad||ad,x,kanallar,epg:`${x.s}/xmltv.php?${q}`};eski?listeler.splice(listeler.indexOf(eski),1,l):listeler.push(l);await listeKaydet();hzCiz();$('fx').reset();xDurum('');akisYukle();grup='L:'+id;$('ara').value='';git('C');$('chips').scrollLeft=0}
+ catch(e){xDurum({giris:'Kullanıcı adı veya şifre kabul edilmedi.',bitti:'Bu aboneliğin süresi dolmuş ya da hesap kapalı.',bos:'Giriş oldu ama canlı kanal bulunamadı.'}[e.message]||(/^kod/.test(e.message)?`Sunucu yanıt vermedi (${e.message}).`:'Sunucuya bağlanılamadı. Adres yanlış olabilir ya da sunucu tarayıcıdan girişe izin vermiyor. Sağlayıcından M3U dosyası iste.'),'bad');if(eski)git('L')}}
+$('fx').onsubmit=e=>{e.preventDefault();let a=$('xS').value.trim();const u=$('xU').value.trim(),p=$('xP').value;if(!a||!u||!p)return xDurum('Üç alanı da doldur.','bad');if(!/^https?:\/\//i.test(a))a='https://'+a;let h;try{h=new URL(a)}catch{return xDurum('Sunucu adresi hatalı.','bad')}
+ if(h.protocol==='http:'&&location.protocol==='https:')return xDurum('Sunucu http ile başlıyor, tarayıcı bunu engelliyor. Sağlayıcından https adresi iste.','bad');xtream({s:h.origin,u,p},listeler.find(l=>l.x&&l.x.s===h.origin&&l.x.u===u))};
 async function listeKaydet(){topla();listelerCiz();bilgi();await depo.yaz('listeler',listeler.map(l=>({...l,kanallar:l.kanallar.map(({k,ad,g,u,tid,e,l})=>({k,ad,g,u,tid,e,l}))})))}
 function gizliCiz(){const n=Object.keys(kapali).length;$('gz').hidden=!n;$('gzN').textContent=`${n} kanal açılmadığı için gizlendi. 12 saat sonra kendiliğinden geri gelir.`}
 $('gzB').onclick=()=>{kapali={};dog={};yaz('kapali3',kapali);yaz('dog',dog);topla();gizliCiz();git('C');tara()};
-function listelerCiz(){$('lists').innerHTML=listeler.map(l=>`<div class="li"><div><b>${esc(l.ad)}</b><small>${l.kanallar.length} kanal</small></div>${l.url?`<button class="b" data-y="${l.id}">Yenile</button>`:''}<button class="b" data-s="${l.id}">Sil</button></div>`).join('')}
+function listelerCiz(){$('lists').innerHTML=listeler.map(l=>`<div class="li"><div><b>${esc(l.ad)}</b><small>${l.kanallar.length} kanal</small></div>${l.url||l.x?`<button class="b" data-y="${l.id}">Yenile</button>`:''}<button class="b" data-s="${l.id}">Sil</button></div>`).join('')}
 async function linkten(u,ad){durum('Liste indiriliyor');try{const r=await fetch(u);if(!r.ok)throw 0;await listeEkle(await r.text(),ad,u)}catch{durum(location.protocol==='https:'&&/^http:/i.test(u)?'Bağlantı http olduğu için tarayıcı indirmiyor. Listeyi dosya olarak indirip "Dosya seç" ile ekle.':'Liste bağlantıdan alınamadı. Sağlayıcın engelliyor olabilir. Listeyi dosya olarak indirip "Dosya seç" ile ekle.','bad')}}
 $('fm').onsubmit=e=>{e.preventDefault();const u=$('mUrl').value.trim();if(!/^https?:\/\//i.test(u))return durum('Önce liste bağlantısını yaz.','bad');linkten(u,$('mName').value.trim())};
 $('mFileB').onclick=()=>$('mFile').click();
 $('mFile').onchange=async e=>{const fs=[...e.target.files],ad=$('mName').value.trim();for(const f of fs)await listeEkle(await f.text(),fs.length===1&&ad||f.name.replace(/(\.(m3u8?|txt))+$/i,''));e.target.value=''};
 $('mTxtB').onclick=()=>listeEkle($('mTxt').value,$('mName').value.trim());
-$('lists').onclick=async e=>{const {y,s}=e.target.dataset;if(y){const l=listeler.find(l=>l.id===y);linkten(l.url,l.ad)}
+$('lists').onclick=async e=>{const {y,s}=e.target.dataset;if(y){const l=listeler.find(l=>l.id===y);l.x?xtream(l.x,l):linkten(l.url,l.ad)}
  if(s){if(e.target.dataset.emin){listeler=listeler.filter(l=>l.id!==s);await listeKaydet();durum('Liste silindi.','ok')}else{e.target.dataset.emin=1;e.target.textContent='Silinsin mi?'}}};
 $('fe').onsubmit=e=>{e.preventDefault();yaz('epg',$('eUrl').value.trim());akisYukle()};
 
