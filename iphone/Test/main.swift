@@ -23,3 +23,17 @@ let yeniListe = [Kanal(kaynak: "x", ad: "HABER TV", grup: "a", logo: nil, adres:
 let g = BenimTv.guncelle(eski, kaynak: "x", yeni: yeniListe)
 bekle(g.map(\.adres) == ["http://a/yeni", "http://b/1", "http://a/9"], "Benim TV'm yenilenen adresler ve sıra")
 bekle(eski[0].kaynakKimligi == "x", "kanalın geldiği liste")
+
+func deneme(_ ad: String, _ adres: String) -> Kanal { Kanal(kaynak: "x", ad: ad, grup: "g", logo: nil, adres: adres) }
+let i = Icerikler.hesapla([
+    deneme("Kanal", "http://a:80/u/p/12"), deneme("Kanal 2", "http://a/live/u/p/13.ts"),
+    deneme("Bir Film (2024)", "http://a/movie/u/p/5.mkv"), deneme("Eski Film", "http://a/x.mp4?t=1"),
+    deneme("Örnek Dizi S01 E02", "http://a/series/u/p/7.mkv"), deneme("Örnek Dizi S01E01", "http://a/series/u/p/6.mkv"),
+    deneme("Başka Dizi 2. Sezon 14. Bölüm", "http://a/movie/u/p/8.mp4"), deneme("Sunucu Dizisi", "xtream-dizi://44")
+])
+bekle(i.tumCanli.count == 2 && i.tumFilmler.count == 2, "canlı ve film ayrımı")
+bekle(i.tumDiziler.map(\.ad) == ["Örnek Dizi", "Başka Dizi", "Sunucu Dizisi"], "dizi adları")
+bekle(i.tumDiziler[0].bolumler.count == 2 && i.tumDiziler[0].bolumler[0].no == 2, "bölümleri birleştirme")
+bekle(i.tumDiziler[1].bolumler[0].sezon == 2 && i.tumDiziler[1].bolumler[0].no == 14, "Türkçe sezon ve bölüm")
+bekle(i.tumDiziler[2].xtreamNo == "44", "sunucudan gelen dizi")
+bekle(Metin.sure(3725) == "1:02:05" && Metin.sure(65) == "1:05", "süre yazımı")

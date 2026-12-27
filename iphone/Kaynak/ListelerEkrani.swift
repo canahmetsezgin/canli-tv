@@ -11,16 +11,17 @@ struct ListelerEkrani: View {
             Group {
                 if depo.kaynaklar.isEmpty {
                     VStack(spacing: 0) {
-                        Bos(simge: "list.bullet.rectangle", baslik: "Liste eklenmedi",
-                            aciklama: "Bilgilerin yalnızca bu telefonda saklanır.")
-                        Button("Liste ekle") { ekleAcik = true }
-                            .buttonStyle(.borderedProminent).padding(.bottom, 60)
+                        Bos(baslik: "Liste eklenmedi", aciklama: "Bilgilerin yalnızca bu telefonda saklanır.")
+                        Button("Liste ekle") { ekleAcik = true }.buttonStyle(Dugme(ana: true))
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    List(depo.kaynaklar) { k in satir(k) }
+                    List(depo.kaynaklar) { k in satir(k).listRowBackground(Renk.panel) }
+                        .scrollContentBackground(.hidden)
                 }
             }
-            .navigationTitle("Listeler")
+            .background(Renk.zemin)
+            .navigationTitle("Listelerim")
             .toolbar {
                 Button { ekleAcik = true } label: { Image(systemName: "plus") }
                     .accessibilityLabel("Liste ekle")
@@ -42,7 +43,7 @@ struct ListelerEkrani: View {
         HStack {
             VStack(alignment: .leading, spacing: 3) {
                 Text(k.ad)
-                Text("\(depo.sayi(k)) kanal").font(.subheadline).foregroundStyle(.secondary)
+                Text(depo.sayilar(k)).font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer()
             if depo.yuklenen == k.id {

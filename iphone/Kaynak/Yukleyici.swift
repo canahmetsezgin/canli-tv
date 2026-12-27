@@ -60,38 +60,97 @@ enum Yukleyici {
         return s.addingPercentEncoding(withAllowedCharacters: izinli) ?? s
     }
 
-    private static func xtream(_ k: Kaynak) async throws -> [Kanal] {
-        let kok = sunucu(k.adres)
-        let kul = kodla(k.kullanici), sif = kodla(k.sifre)
-
-        func iste(_ islem: String?) async throws -> Any {
-            let ek = islem.map { "&action=" + $0 } ?? ""
-            guard let url = URL(string: "\(kok)/player_api.php?username=\(kul)&password=\(sif)\(ek)") else {
-                throw UygulamaHatasi("Sunucu adresi geçersiz.")
-            }
-            guard let json = try? JSONSerialization.jsonObject(with: try await indir(url)) else {
-                throw UygulamaHatasi("Sunucu beklenen yanıtı vermedi. Adres ve port doğru mu?")
-            }
-            return json
+    private static func iste(_ k: Kaynak, _ islem: String?) async throws -> Any {
+        let ek = islem.map { "&action=" + $0 } ?? ""
+        let adres = "\(sunucu(k.adres))/player_api.php?username=\(kodla(k.kullanici))&password=\(kodla(k.sifre))\(ek)"
+        guard let url = URL(string: adres) else { throw UygulamaHatasi("Sunucu adresi geçersiz.") }
+        guard let json = try? JSONSerialization.jsonObject(with: try await indir(url)) else {
+            throw UygulamaHatasi("Sunucu beklenen yanıtı vermedi. Adres ve port doğru mu?")
         }
+        return json
+    }
 
-        let giris = try await iste(nil) as? [String: Any]
+    private static func xtream(_ k: Kaynak) async throws -> [Kanal] {
+        let kok = sunucu(k.adres), kimlik = "\(kodla(k.kullanici))/\(kodla(k.sifre))"
+        let giris = try await iste(k, nil) as? [String: Any]
         guard let bilgi = giris?["user_info"] as? [String: Any], yazi(bilgi["auth"]) != "0" else {
             throw UygulamaHatasi("Kullanıcı adı veya şifre hatalı.")
         }
 
-        var adlar: [String: String] = [:]
-        for c in try await iste("get_live_categories") as? [[String: Any]] ?? [] {
-            if let id = yazi(c["category_id"]) { adlar[id] = yazi(c["category_name"]) }
+        func bolum(_ kategori: String, _ liste: String, _ no: String, _ resim: String,
+                   _ adres: ([String: Any], String) -> String) async throws -> [Kanal] {
+            var adlar: [String: String] = [:]
+            for c in try await iste(k, kategori) as? [[String: Any]] ?? [] {
+                if let id = yazi(c["category_id"]) { adlar[id] = yazi(c["category_name"]) }
+            }
+            var gorulen = Set<String>()
+            return (try await iste(k, liste) as? [[String: Any]] ?? []).compactMap { y in
+                guard let id = yazi(y[no]), gorulen.insert(id).inserted else { return nil }
+                return Kanal(kaynak: k.id, ad: yazi(y["name"]) ?? id,
+                             grup: yazi(y["category_id"]).flatMap { adlar[$0] } ?? "Diğer",
+                             logo: yazi(y[resim]), adres: adres(y, id))
+            }
         }
-        var gorulen = Set<String>()
-        return (try await iste("get_live_streams") as? [[String: Any]] ?? []).compactMap { y in
-            guard let id = yazi(y["stream_id"]), gorulen.insert(id).inserted else { return nil }
-            return Kanal(kaynak: k.id, ad: yazi(y["name"]) ?? "Kanal \(id)",
-                         grup: yazi(y["category_id"]).flatMap { adlar[$0] } ?? "Diğer",
-                         logo: yazi(y["stream_icon"]),
-                         adres: "\(kok)/live/\(kul)/\(sif)/\(id).ts")
+
+        let canli = try await bolum("get_live_categories", "get_live_streams", "stream_id", "stream_icon") { _, id in
+            "\(kok)/live/\(kimlik)/\(id).ts"
         }
+        // Film ya da dizi vermeyen sunucularda canlı kanallar yine yüklenir.
+        let filmler = (try? await bolum("get_vod_categories", "get_vod_streams", "stream_id", "stream_icon") { y, id in
+            "\(kok)/movie/\(kimlik)/\(id).\(yazi(y["container_extension"]) ?? "mp4")"
+        }) ?? []
+        let diziler = (try? await bolum("get_series_categories", "get_series", "series_id", "cover") { _, id in
+            Icerikler.xtreamDizi + id
+        }) ?? []
+        return canli + filmler + diziler
+    }
+
+    static func diziDetayi(_ k: Kaynak, no: String) async throws -> (ozet: String?, bolumler: [Bolum]) {
+        let json = try await iste(k, "get_series_info&series_id=" + no) as? [String: Any]
+        let ozet = yazi((json?["info"] as? [String: Any])?["plot"])
+        var ham: [(String?, [[String: Any]])] = []
+        if let d = json?["episodes"] as? [String: Any] {
+            ham = d.map { ($0.key, $0.value as? [[String: Any]] ?? []) }
+        } else if let d = json?["episodes"] as? [[[String: Any]]] {
+            ham = d.map { (nil, $0) }
+        }
+        let kok = "\(sunucu(k.adres))/series/\(kodla(k.kullanici))/\(kodla(k.sifre))/"
+        var bolumler: [Bolum] = []
+        for (anahtar, liste) in ham {
+            for (i, b) in liste.enumerated() {
+                guard let id = yazi(b["id"]) else { continue }
+                let sezon = (yazi(b["season"]) ?? anahtar).flatMap { Int($0) } ?? 1
+                let sira = yazi(b["episode_num"]).flatMap { Int($0) } ?? i + 1
+                let ad = yazi(b["title"]) ?? "\(sira). Bölüm"
+                let kanal = Kanal(kaynak: k.id, ad: ad, grup: "", logo: nil,
+                                  adres: kok + id + "." + (yazi(b["container_extension"]) ?? "mp4"))
+                bolumler.append(Bolum(kanal: kanal, sezon: sezon, no: sira, baslik: ad))
+            }
+        }
+        return (ozet, bolumler)
+    }
+
+    private static func yayinNo(_ kanal: Kanal) -> String? {
+        kanal.adres.split(separator: "/").last?.split(separator: ".").first.map(String.init)
+    }
+
+    static func filmOzeti(_ k: Kaynak, _ film: Kanal) async -> String? {
+        guard k.tur == .xtream, let no = yayinNo(film) else { return nil }
+        let json = try? await iste(k, "get_vod_info&vod_id=" + no) as? [String: Any]
+        let bilgi = json?["info"] as? [String: Any]
+        return yazi(bilgi?["plot"]) ?? yazi(bilgi?["description"])
+    }
+
+    static func programlar(_ k: Kaynak, _ kanal: Kanal) async -> [Program] {
+        guard k.tur == .xtream, let no = yayinNo(kanal) else { return [] }
+        let json = try? await iste(k, "get_short_epg&limit=4&stream_id=" + no) as? [String: Any]
+        return (json?["epg_listings"] as? [[String: Any]] ?? []).compactMap { p in
+            guard let ham = yazi(p["title"]),
+                  let bas = yazi(p["start_timestamp"]).flatMap({ Double($0) }),
+                  let son = yazi(p["stop_timestamp"]).flatMap({ Double($0) }), son > bas else { return nil }
+            let ad = Data(base64Encoded: ham).flatMap { String(data: $0, encoding: .utf8) } ?? ham
+            return Program(ad: ad, bas: Date(timeIntervalSince1970: bas), son: Date(timeIntervalSince1970: son))
+        }.filter { $0.son > Date() }.sorted { $0.bas < $1.bas }
     }
 
     /// Sunucular aynı alanı kimi zaman sayı, kimi zaman yazı olarak gönderir.

@@ -1,6 +1,8 @@
 import Foundation
 
-struct Kanal: Identifiable, Codable, Hashable {
+protocol Aranabilir: Sendable { var aramaAnahtari: String { get } }
+
+struct Kanal: Identifiable, Codable, Hashable, Aranabilir {
     let id: String
     let ad: String
     let grup: String
@@ -36,17 +38,27 @@ struct Kaynak: Identifiable, Codable, Hashable {
     var adres = ""
     var kullanici = ""
     var sifre = ""
+    /// 1.0 sürümünde yoktu; boşsa liste film ve dizilerle birlikte bir kez yeniden indirilir.
+    var surum: Int?
+
+    static let guncelSurum = 2
 }
 
-struct Kategori: Identifiable, Hashable {
-    var id: String { ad }
+struct Program: Hashable {
     let ad: String
-    let kanallar: [Kanal]
+    let bas: Date
+    let son: Date
+    var oran: Double { Date().timeIntervalSince(bas) / max(son.timeIntervalSince(bas), 1) }
 }
 
-struct KategoriYolu: Hashable {
-    let kaynak: String?
-    let ad: String
+/// Yarım kalan film ya da bölüm.
+struct Izleme: Codable, Identifiable {
+    var id: String { kanal.id }
+    let kanal: Kanal
+    let baslik: String
+    let dizi: Bool
+    var saniye: Double
+    var toplam: Double
 }
 
 enum BenimTv {
@@ -75,6 +87,12 @@ enum Metin {
         if let s = String(data: veri, encoding: .utf8) { return s }
         if let s = String(data: veri, encoding: .windowsCP1254) { return s }
         return String(decoding: veri, as: UTF8.self)
+    }
+
+    static func sure(_ saniye: Double) -> String {
+        let s = Int(max(saniye, 0))
+        return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
+            : String(format: "%d:%02d", s / 60, s % 60)
     }
 }
 

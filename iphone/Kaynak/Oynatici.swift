@@ -2,65 +2,181 @@ import AVFoundation
 import MobileVLCKit
 import SwiftUI
 
-final class OynaticiModeli: NSObject, ObservableObject, VLCMediaPlayerDelegate {
-    enum Durum: Equatable { case yukleniyor, oynuyor, hata }
+/// Saniyede birkaç kez değişir; ayrı durur ki listeler boşuna yeniden çizilmesin.
+final class Zaman: ObservableObject {
+    @Published var saniye = 0.0
+    @Published var toplam = 0.0
+}
 
-    @Published private(set) var kanal: Kanal
+final class Oynatici: NSObject, ObservableObject, VLCMediaPlayerDelegate {
+    enum Durum: Equatable { case yukleniyor, oynuyor, duraklatildi, hata }
+
+    struct Is: Equatable {
+        let kanal: Kanal
+        let baslik: String
+        let film: Bool
+        var dizi = false
+    }
+
+    @Published private(set) var simdi: Is?
+    @Published private(set) var liste: [Is] = []
     @Published private(set) var durum: Durum = .yukleniyor
+    @Published private(set) var sessiz = false
+    @Published var tamEkran = false
 
+    let zaman = Zaman()
     let yuzey = UIView()
-    private let liste: [Kanal]
-    private let oynatici = VLCMediaPlayer()
+    var ilerlemeKaydet: ((Izleme) -> Void)?
+
+    private let vlc = VLCMediaPlayer()
     private var deneme = 0
     private var zamanlayici: Timer?
+    private var baslangic = 0.0
+    private var sonKayit = 0.0
 
-    init(kanal: Kanal, liste: [Kanal]) {
-        self.kanal = kanal
-        self.liste = liste
+    override init() {
         super.init()
         yuzey.backgroundColor = .black
         yuzey.isUserInteractionEnabled = false
-        oynatici.drawable = yuzey
-        oynatici.delegate = self
+        vlc.drawable = yuzey
+        vlc.delegate = self
     }
 
-    func basla() {
+    var film: Bool { simdi?.film ?? false }
+    var sira: Int? { liste.firstIndex { $0.kanal.id == simdi?.kanal.id } }
+
+    func canliAc(_ k: Kanal, liste: [Kanal]) {
+        ac(Is(kanal: k, baslik: k.ad, film: false),
+           liste: liste.map { Is(kanal: $0, baslik: $0.ad, film: false) })
+    }
+
+    func filmAc(_ i: Is, liste: [Is] = [], baslangic: Double = 0) {
+        ac(i, liste: liste.isEmpty ? [i] : liste, baslangic: baslangic)
+        dondur(.landscapeRight)
+    }
+
+    private func ac(_ i: Is, liste: [Is], baslangic: Double = 0) {
+        kaydet()
+        self.liste = liste
+        simdi = i
+        self.baslangic = baslangic
+        deneme = 0
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
         try? AVAudioSession.sharedInstance().setActive(true)
         UIApplication.shared.isIdleTimerDisabled = true
-        deneme = 0
-        ac()
+        baglan()
     }
 
-    func durdur() {
+    func kapat() {
+        kaydet()
         zamanlayici?.invalidate()
-        oynatici.stop()
+        vlc.stop()
+        simdi = nil
+        liste = []
+        tamEkran = false
         UIApplication.shared.isIdleTimerDisabled = false
+        dondur(.portrait)
     }
 
     func gec(_ adim: Int) {
-        guard liste.count > 1, let i = liste.firstIndex(where: { $0.id == kanal.id }) else { return }
-        kanal = liste[(i + adim + liste.count) % liste.count]
-        deneme = 0
-        ac()
+        guard liste.count > 1, let i = sira else { return }
+        if film, !liste.indices.contains(i + adim) { return }
+        ac(liste[(i + adim + liste.count) % liste.count], liste: liste)
     }
 
     func tekrarDene() {
         deneme = 0
-        ac()
+        baslangic = zaman.saniye
+        baglan()
     }
 
-    private func ac() {
+    func duraklatDevam() {
+        if durum == .oynuyor { vlc.pause(); durum = .duraklatildi; kaydet() }
+        else if durum == .duraklatildi { vlc.play(); durum = .oynuyor }
+    }
+
+    func atla(_ saniye: Double) { git(zaman.saniye + saniye) }
+
+    func git(_ saniye: Double) {
+        guard film, zaman.toplam > 0 else { return }
+        let hedef = min(max(saniye, 0), zaman.toplam - 1)
+        vlc.time = VLCTime(int: Int32(hedef * 1000))
+        zaman.saniye = hedef
+    }
+
+    func sesDegistir() {
+        sessiz.toggle()
+        vlc.audio?.isMuted = sessiz
+    }
+
+    // MARK: Ses ve altyazı
+
+    struct Iz: Identifiable, Hashable { let id: Int32; let ad: String }
+
+    private func izler(_ adlar: [Any]?, _ nolar: [Any]?) -> [Iz] {
+        zip(nolar as? [NSNumber] ?? [], adlar as? [String] ?? []).map { no, ad in
+            Iz(id: no.int32Value, ad: no.int32Value == -1 ? "Kapalı" : ad)
+        }
+    }
+    var sesIzleri: [Iz] { izler(vlc.audioTrackNames, vlc.audioTrackIndexes).filter { $0.id != -1 } }
+    var altyazilar: [Iz] { izler(vlc.videoSubTitlesNames, vlc.videoSubTitlesIndexes) }
+    var seciliSes: Int32 {
+        get { vlc.currentAudioTrackIndex }
+        set { vlc.currentAudioTrackIndex = newValue; objectWillChange.send() }
+    }
+    var seciliAltyazi: Int32 {
+        get { vlc.currentVideoSubTitleIndex }
+        set { vlc.currentVideoSubTitleIndex = newValue; objectWillChange.send() }
+    }
+
+    // MARK: Ekran
+
+    func buyut() { tamEkran = true; dondur(.landscapeRight) }
+
+    func kucult() {
+        if film { kapat(); return }
+        tamEkran = false
+        dondur(.portrait)
+    }
+
+    private func dondur(_ yon: UIInterfaceOrientationMask) {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first?
+            .requestGeometryUpdate(.iOS(interfaceOrientations: yon)) { _ in }
+    }
+
+    func arkaPlan() {
+        guard simdi != nil else { return }
+        if film { if durum == .oynuyor { duraklatDevam() } } else {
+            zamanlayici?.invalidate()
+            vlc.stop()
+        }
+    }
+
+    func onPlan() {
+        guard simdi != nil, !film else { return }
+        deneme = 0
+        baglan()
+    }
+
+    // MARK: Bağlantı
+
+    private func baglan() {
+        guard let simdi else { return }
         durum = .yukleniyor
+        zaman.saniye = baslangic
+        zaman.toplam = 0
+        sonKayit = baslangic
         zamanlayici?.invalidate()
-        guard let url = URL(string: kanal.adres) else { durum = .hata; return }
+        guard let url = URL(string: simdi.kanal.adres) else { durum = .hata; return }
         let medya = VLCMedia(url: url)
         medya.addOption(":network-caching=1500")
         medya.addOption(":http-reconnect")
-        medya.addOption(":http-user-agent=" + (kanal.userAgent ?? Yukleyici.userAgent))
-        if let r = kanal.referer { medya.addOption(":http-referrer=" + r) }
-        oynatici.media = medya
-        oynatici.play()
+        medya.addOption(":http-user-agent=" + (simdi.kanal.userAgent ?? Yukleyici.userAgent))
+        if let r = simdi.kanal.referer { medya.addOption(":http-referrer=" + r) }
+        if baslangic > 0 { medya.addOption(":start-time=\(Int(baslangic))") }
+        vlc.media = medya
+        vlc.play()
         zamanlayici = Timer.scheduledTimer(withTimeInterval: 20, repeats: false) { [weak self] _ in
             guard let self, self.durum == .yukleniyor else { return }
             self.koptu()
@@ -72,24 +188,39 @@ final class OynaticiModeli: NSObject, ObservableObject, VLCMediaPlayerDelegate {
         zamanlayici?.invalidate()
         guard deneme < 2 else {
             durum = .hata
-            oynatici.stop()
+            vlc.stop()
             return
         }
         deneme += 1
         durum = .yukleniyor
-        let beklenen = kanal.id
+        baslangic = film ? zaman.saniye : 0
+        let beklenen = simdi?.kanal.id
         zamanlayici = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: false) { [weak self] _ in
-            guard let self, self.kanal.id == beklenen else { return }
-            self.ac()
+            guard let self, self.simdi != nil, self.simdi?.kanal.id == beklenen else { return }
+            self.baglan()
         }
+    }
+
+    private func kaydet() {
+        guard let simdi, simdi.film, zaman.toplam > 0 else { return }
+        sonKayit = zaman.saniye
+        ilerlemeKaydet?(Izleme(kanal: simdi.kanal, baslik: simdi.baslik, dizi: simdi.dizi,
+                               saniye: zaman.saniye, toplam: zaman.toplam))
+    }
+
+    private func bitti() {
+        guard film, zaman.toplam > 0, zaman.saniye / zaman.toplam > 0.9 else { koptu(); return }
+        zaman.saniye = zaman.toplam
+        if let i = sira, liste.indices.contains(i + 1) { gec(1) } else { kapat() }
     }
 
     func mediaPlayerStateChanged(_ aNotification: Notification) {
         // VLC bu çağrının içinden durdurulursa kilitlenebilir; bu yüzden ana kuyruğa atılır.
         DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            switch self.oynatici.state {
-            case .error, .ended: if self.durum != .hata { self.koptu() }
+            guard let self, self.simdi != nil, self.durum != .hata else { return }
+            switch self.vlc.state {
+            case .error: self.koptu()
+            case .ended: self.bitti()
             default: break
             }
         }
@@ -97,123 +228,17 @@ final class OynaticiModeli: NSObject, ObservableObject, VLCMediaPlayerDelegate {
 
     func mediaPlayerTimeChanged(_ aNotification: Notification) {
         DispatchQueue.main.async { [weak self] in
-            guard let self, self.oynatici.isPlaying, self.durum == .yukleniyor else { return }
-            self.zamanlayici?.invalidate()
-            self.deneme = 0
-            self.durum = .oynuyor
-        }
-    }
-}
-
-private struct VideoYuzeyi: UIViewRepresentable {
-    let yuzey: UIView
-    func makeUIView(context: Context) -> UIView { yuzey }
-    func updateUIView(_ uiView: UIView, context: Context) {}
-}
-
-struct OynaticiEkrani: View {
-    @EnvironmentObject private var depo: Depo
-    @Environment(\.dismiss) private var kapat
-    @Environment(\.scenePhase) private var evre
-    @StateObject private var model: OynaticiModeli
-    @State private var kontroller = true
-    @State private var arkaPlandaydi = false
-
-    init(kanal: Kanal, liste: [Kanal]) {
-        _model = StateObject(wrappedValue: OynaticiModeli(kanal: kanal, liste: liste))
-    }
-
-    var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-            VideoYuzeyi(yuzey: model.yuzey).ignoresSafeArea()
-            Color.clear.contentShape(Rectangle())
-                .onTapGesture { withAnimation { kontroller.toggle() } }
-                .gesture(DragGesture(minimumDistance: 50).onEnded { h in
-                    guard abs(h.translation.width) > abs(h.translation.height) else { return }
-                    model.gec(h.translation.width < 0 ? 1 : -1)
-                    kontroller = true
-                })
-            ortadaki
-            if kontroller || model.durum == .hata { cubuklar }
-        }
-        .foregroundStyle(.white)
-        .statusBarHidden(!kontroller)
-        .persistentSystemOverlays(kontroller ? .automatic : .hidden)
-        .onAppear { model.basla() }
-        .onDisappear {
-            model.durdur()
-            dondur(.portrait)
-        }
-        .onChange(of: evre) { yeni in
-            if yeni == .background { arkaPlandaydi = true; model.durdur() }
-            if yeni == .active, arkaPlandaydi { arkaPlandaydi = false; model.basla() }
-        }
-        .task(id: gizlemeAnahtari) {
-            guard kontroller, model.durum == .oynuyor else { return }
-            try? await Task.sleep(nanoseconds: 4_000_000_000)
-            if !Task.isCancelled { withAnimation { kontroller = false } }
-        }
-    }
-
-    private var gizlemeAnahtari: String { "\(kontroller)-\(model.durum)-\(model.kanal.id)" }
-
-    @ViewBuilder private var ortadaki: some View {
-        switch model.durum {
-        case .yukleniyor:
-            ProgressView().controlSize(.large).tint(.white)
-        case .hata:
-            VStack(spacing: 14) {
-                Text("Bu kanal açılmadı").font(.headline)
-                Text("Yayın kapalı olabilir ya da aboneliğin izin vermiyor olabilir.")
-                    .font(.subheadline).multilineTextAlignment(.center).opacity(0.8)
-                Button("Tekrar dene") { model.tekrarDene() }.buttonStyle(.borderedProminent)
-            }.padding(32)
-        case .oynuyor:
-            EmptyView()
-        }
-    }
-
-    private var cubuklar: some View {
-        VStack {
-            HStack(spacing: 6) {
-                dugme("xmark", "Kapat") { kapat() }
-                Text(model.kanal.ad).font(.headline).lineLimit(1)
-                Spacer()
-                dugme(depo.benimMi(model.kanal) ? "checkmark.circle.fill" : "plus.circle",
-                      depo.benimMi(model.kanal) ? "Benim TV'mden çıkar" : "Benim TV'me ekle") {
-                    depo.benimDegistir(model.kanal)
-                }
-                dugme("rotate.right", "Ekranı döndür") {
-                    dondur(yatayMi ? .portrait : .landscapeRight)
-                }
+            guard let self, self.simdi != nil, self.vlc.isPlaying else { return }
+            if self.durum == .yukleniyor {
+                self.zamanlayici?.invalidate()
+                self.deneme = 0
+                self.durum = .oynuyor
+                self.vlc.audio?.isMuted = self.sessiz
             }
-            Spacer()
-            HStack {
-                dugme("chevron.left", "Önceki kanal") { model.gec(-1) }
-                Spacer()
-                dugme("chevron.right", "Sonraki kanal") { model.gec(1) }
-            }
+            guard self.film else { return }
+            self.zaman.saniye = Double(self.vlc.time.intValue) / 1000
+            self.zaman.toplam = Double(self.vlc.media?.length.intValue ?? 0) / 1000
+            if abs(self.zaman.saniye - self.sonKayit) > 20 { self.kaydet() }
         }
-        .padding(8)
-    }
-
-    private func dugme(_ simge: String, _ etiket: String, _ islem: @escaping () -> Void) -> some View {
-        Button(action: islem) {
-            Image(systemName: simge).font(.title3.weight(.semibold))
-                .frame(width: 44, height: 44)
-                .background(.black.opacity(0.45), in: Circle())
-        }
-        .accessibilityLabel(etiket)
-    }
-
-    private var sahne: UIWindowScene? {
-        UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-    }
-
-    private var yatayMi: Bool { sahne?.interfaceOrientation.isLandscape ?? false }
-
-    private func dondur(_ yon: UIInterfaceOrientationMask) {
-        sahne?.requestGeometryUpdate(.iOS(interfaceOrientations: yon)) { _ in }
     }
 }

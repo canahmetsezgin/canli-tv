@@ -1,0 +1,105 @@
+#EXTM3U
+#EXTINF:-1 group-title="Ulusal",Örnek 1
+https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/bipbop_4x3_variant.m3u8?k=1
+#EXTINF:-1 group-title="Ulusal",Deniz TV
+https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/bipbop_4x3_variant.m3u8?k=2
+#EXTINF:-1 group-title="Ulusal",Kanal Ege
+https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/bipbop_4x3_variant.m3u8?k=3
+#EXTINF:-1 group-title="Haber",Haber Bir
+https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/bipbop_4x3_variant.m3u8?k=4
+#EXTINF:-1 group-title="Haber",Gündem 24
+https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/bipbop_4x3_variant.m3u8?k=5
+#EXTINF:-1 group-title="Spor",Saha TV
+https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/bipbop_4x3_variant.m3u8?k=6
+#EXTINF:-1 group-title="Spor",Spor Arena
+https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/bipbop_4x3_variant.m3u8?k=7
+#EXTINF:-1 group-title="Çocuk",Minik TV
+https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/bipbop_4x3_variant.m3u8?k=8
+#EXTINF:-1 group-title="Çocuk",Çizgi Kanal
+https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/bipbop_4x3_variant.m3u8?k=9
+#EXTINF:-1 group-title="Belgesel",Doğa HD
+https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/bipbop_4x3_variant.m3u8?k=10
+#EXTINF:-1 group-title="Yeni eklenenler",Yeni eklenenler Filmi 1
+https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4?k=11
+#EXTINF:-1 group-title="Yeni eklenenler",Yeni eklenenler Filmi 2
+https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4?k=12
+#EXTINF:-1 group-title="Yeni eklenenler",Yeni eklenenler Filmi 3
+https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4?k=13
+#EXTINF:-1 group-title="Yeni eklenenler",Yeni eklenenler Filmi 4
+https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4?k=14
+#EXTINF:-1 group-title="Yeni eklenenler",Yeni eklenenler Filmi 5
+https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4?k=15
+#EXTINF:-1 group-title="Yeni eklenenler",Yeni eklenenler Filmi 6
+https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4?k=16
+#EXTINF:-1 group-title="Komedi",Komedi Filmi 1
+https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4?k=17
+#EXTINF:-1 group-title="Komedi",Komedi Filmi 2
+https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4?k=18
+#EXTINF:-1 group-title="Komedi",Komedi Filmi 3
+https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4?k=19
+#EXTINF:-1 group-title="Komedi",Komedi Filmi 4
+https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4?k=20
+#EXTINF:-1 group-title="Komedi",Komedi Filmi 5
+https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4?k=21
+#EXTINF:-1 group-title="Komedi",Komedi Filmi 6
+https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4?k=22
+#EXTINF:-1 group-title="Macera",Macera Filmi 1
+https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4?k=23
+#EXTINF:-1 group-title="Macera",Macera Filmi 2
+https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4?k=24
+#EXTINF:-1 group-title="Macera",Macera Filmi 3
+https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4?k=25
+#EXTINF:-1 group-title="Macera",Macera Filmi 4
+https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4?k=26
+#EXTINF:-1 group-title="Macera",Macera Filmi 5
+https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4?k=27
+#EXTINF:-1 group-title="Macera",Macera Filmi 6
+https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/360/Big_Buck_Bunny_360_10s_1MB.mp4?k=28
+#EXTINF:-1 group-title="Yerli diziler",Kıyı Kasabası S01E01
+https://example.com/series/29.mp4
+#EXTINF:-1 group-title="Yerli diziler",Kıyı Kasabası S01E02
+https://example.com/series/30.mp4
+#EXTINF:-1 group-title="Yerli diziler",Kıyı Kasabası S01E03
+https://example.com/series/31.mp4
+#EXTINF:-1 group-title="Yerli diziler",Kıyı Kasabası S02E01
+https://example.com/series/32.mp4
+#EXTINF:-1 group-title="Yerli diziler",Kıyı Kasabası S02E02
+https://example.com/series/33.mp4
+#EXTINF:-1 group-title="Yerli diziler",Kıyı Kasabası S02E03
+https://example.com/series/34.mp4
+#EXTINF:-1 group-title="Yerli diziler",Gece Vardiyası S01E01
+https://example.com/series/35.mp4
+#EXTINF:-1 group-title="Yerli diziler",Gece Vardiyası S01E02
+https://example.com/series/36.mp4
+#EXTINF:-1 group-title="Yerli diziler",Gece Vardiyası S01E03
+https://example.com/series/37.mp4
+#EXTINF:-1 group-title="Yerli diziler",Gece Vardiyası S02E01
+https://example.com/series/38.mp4
+#EXTINF:-1 group-title="Yerli diziler",Gece Vardiyası S02E02
+https://example.com/series/39.mp4
+#EXTINF:-1 group-title="Yerli diziler",Gece Vardiyası S02E03
+https://example.com/series/40.mp4
+#EXTINF:-1 group-title="Yerli diziler",Uzak Yol S01E01
+https://example.com/series/41.mp4
+#EXTINF:-1 group-title="Yerli diziler",Uzak Yol S01E02
+https://example.com/series/42.mp4
+#EXTINF:-1 group-title="Yerli diziler",Uzak Yol S01E03
+https://example.com/series/43.mp4
+#EXTINF:-1 group-title="Yerli diziler",Uzak Yol S02E01
+https://example.com/series/44.mp4
+#EXTINF:-1 group-title="Yerli diziler",Uzak Yol S02E02
+https://example.com/series/45.mp4
+#EXTINF:-1 group-title="Yerli diziler",Uzak Yol S02E03
+https://example.com/series/46.mp4
+#EXTINF:-1 group-title="Yerli diziler",Dükkan S01E01
+https://example.com/series/47.mp4
+#EXTINF:-1 group-title="Yerli diziler",Dükkan S01E02
+https://example.com/series/48.mp4
+#EXTINF:-1 group-title="Yerli diziler",Dükkan S01E03
+https://example.com/series/49.mp4
+#EXTINF:-1 group-title="Yerli diziler",Dükkan S02E01
+https://example.com/series/50.mp4
+#EXTINF:-1 group-title="Yerli diziler",Dükkan S02E02
+https://example.com/series/51.mp4
+#EXTINF:-1 group-title="Yerli diziler",Dükkan S02E03
+https://example.com/series/52.mp4
