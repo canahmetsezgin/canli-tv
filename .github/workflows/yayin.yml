@@ -1,0 +1,26 @@
+name: Yayın adreslerini güncelle
+on:
+  schedule:
+    - cron: '23 */3 * * *'
+  workflow_dispatch:
+  push:
+    paths: ['araclar/yayin.py', '.github/workflows/yayin.yml']
+permissions:
+  contents: write
+concurrency: yayin
+jobs:
+  guncelle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 araclar/yayin.py
+      - name: Yalnızca yayin.json değiştiyse kaydet
+        run: |
+          git add yayin.json
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Yayın adresleri güncellendi"
+          git pull --rebase
+          git push
