@@ -428,6 +428,8 @@ function yuvaKur(){const d=document.createElement('div');d.className='slot';d.in
  stage.insertBefore(d,$('osd'));return y}
 function yukle(y){y.msg.className='msg load';y.msg.innerHTML='<div class="spin" role="status" aria-label="Yükleniyor"></div>';y.msg.hidden=false}
 let ytSoz;const ytApi=()=>ytSoz??=new Promise((r,x)=>{window.onYouTubeIframeAPIReady=()=>r(window.YT);const s=document.createElement('script');s.src='https://www.youtube.com/iframe_api';s.onerror=()=>{ytSoz=null;x()};document.head.append(s)});
+/* Site https olduğu için http adreslerin güvenli karşılığı denenir */
+const guvenli=u=>location.protocol==='https:'&&/^http:/i.test(u)?u.replace(/^http:/i,'https:').replace(/^(https:\/\/[^\/:]+):80(?=\/|$)/,'$1'):u;
 function kapat(y,kod){const c=y.c;bosYt(y);clearTimeout(y.zam);$('unm').hidden=true;const say=navigator.onLine!==false&&(!acildi[c.k]&&!kod||[2,5,100,101,150].includes(kod)||kod>=400&&kod<500);
  if(say){kapali[c.k]=Date.now();yaz('kapali3',kapali)}
  y.msg.className='msg';y.msg.innerHTML=`<p><b>${esc(c.ad)} şu an açılmıyor</b><br><small>${say?'Kanal yayını bu programa kapalı, listeden kaldırıldı.':'Birazdan yeniden dene.'}${kod?` (kod ${kod})`:''}</small></p>`;y.msg.hidden=false;
@@ -454,17 +456,17 @@ function hata(y,tur){const c=y.c;if(!c||y.yon||y.sf)return;clearTimeout(y.zam);y
  if(c.yt&&/^http/.test(location.protocol)){if(DENE[c.k]){dog[c.k]=Date.now();yaz('dog',dog)}ytOynat(y);if(y===yuvalar[etkin])bilgi();return}
  if(c.k.startsWith('b:')){if(!y.yine&&!(y.http>=400&&y.http<500)){const t=y.tok;yukle(y);y.zam=setTimeout(()=>{if(t===y.tok)oynat(c,yuvalar.indexOf(y),1)},1500)}else kapat(y,y.http||0);return}
  const http=location.protocol==='https:'&&/^http:/i.test(c.u);
- const a=http?'Bu yayın adresi güvenli değil (http). Site https olduğu için tarayıcı açmıyor.':tur==='bicim'?'Tarayıcı bu yayın biçimini oynatamıyor.':'Yayın şu an kapalı olabilir ya da bu siteden izlenmesine izin verilmiyor.';
+ const a=http?'Adres http. Güvenli (https) karşılığı da denendi, bu sunucu desteklemiyor.':tur==='bicim'?'Tarayıcı bu yayın biçimini oynatamıyor.':'Yayın şu an kapalı olabilir ya da bu siteden izlenmesine izin verilmiyor.';
  y.msg.className='msg';y.msg.innerHTML=`<p><b>${esc(c.ad)} açılmadı</b><br><small>${a}</small></p><div class="two"><button class="b p" data-a="yine">Tekrar dene</button><button class="b" data-a="son">Sonraki kanal</button></div>`;y.msg.hidden=false;
  y.msg.querySelector('[data-a=yine]').onclick=()=>oynat(c,yuvalar.indexOf(y));y.msg.querySelector('[data-a=son]').onclick=()=>{sec(yuvalar.indexOf(y));zap(1)}}
 async function baslat(y){const t=y.tok;try{await y.v.play()}catch(e){if(t!==y.tok||e.name!=='NotAllowedError')return;y.v.muted=true;if(y===yuvalar[etkin]){sessiz=true;$('unm').hidden=false;sesCiz()}try{await y.v.play()}catch{}}}
 function oynat(c,i=etkin,yine=0){const y=yuvalar[i];if(!c||!y)return;y.yine=yine;y.http=0;if(otoSessiz&&i===etkin&&!yine){sessiz=false;otoSessiz=false;$('unm').hidden=true}if(i===etkin&&y.c&&y.c!==c)son=y.c;
  bosalt(y);y.c=c;const t=y.tok;y.den=0;y.tag.textContent=`${c.no}  ${c.ad}`;y.tag.hidden=false;
  yaz('ek',yuvalar.map(z=>z.c?.k));sesAyar();
- const u=c.u||(Date.now()-(dog[c.k]||0)>24*SAAT?DENE[c.k]:'');
+ const u=(c.u&&guvenli(c.u))||(Date.now()-(dog[c.k]||0)>24*SAAT?DENE[c.k]:'');
  if(siteden(c))siteOynat(y);else if(!u)c.yt?ytOynat(y):kapat(y,0);
  else{yukle(y);
-  y.zam=setTimeout(()=>{if(t===y.tok&&y.v.readyState<2)hata(y,'ag')},c.u?(YERLI&&!yine?13000:25000):12000);
+  y.zam=setTimeout(()=>{if(t===y.tok&&y.v.readyState<2)hata(y,'ag')},c.u?(u!==c.u?9000:YERLI&&!yine?13000:25000):12000);
   const duz=/\.(mp4|webm|mp3|m4v)(\?|$)/i.test(u)||YERLI&&((/dygdigital|(ciner|dogus|demiroren|tv8|tv100)-live/.test(u)))!==(yine===1);
   if(!duz&&window.Hls&&Hls.isSupported()){
    const h=y.hls=new Hls({capLevelToPlayerSize:kac>1,backBufferLength:30,maxBufferLength:kac>1?12:30});
@@ -489,9 +491,9 @@ let dTur=0,taraniyor=false;async function tara(){if(taraniyor||dTur||navigator.o
 setTimeout(()=>{if(Date.now()-al('tarama3',0)>12*SAAT)tara()},4000);
 /* ---------- Dene düğmesi: her kanalı gerçekten oynatıp sonucu listeler ---------- */
 const bekle=ms=>new Promise(r=>setTimeout(r,ms));
-async function dVideo(v,u){if(location.protocol==='https:'&&/^http:/i.test(u))return{ok:false,n:'http adresi, tarayıcı açmaz'};let x=await dVid(v,u,false);if(!x.ok&&YERLI&&!/^kod/.test(x.n))x=await dVid(v,u,true);return x}
-function dVid(v,u,ters){return new Promise(r=>{let h=null,bas=null;const son=(ok,n)=>{clearTimeout(z);v.ontimeupdate=v.onerror=null;h?.destroy();h=null;v.pause();v.removeAttribute('src');v.load();r({ok,n})};
- let izin=true;const z=setTimeout(()=>son(false,izin?'yanıt yok':'telefon başlatmadı'),13000),cal=()=>v.play().catch(e=>{if(e.name==='NotAllowedError')izin=false}),yerli=()=>{v.src=u;cal()};
+async function dVideo(v,u){const g=guvenli(u);if(g!==u){const x=await dVid(v,g,false,8000);return x.ok?{ok:true,n:'https ile açılıyor'}:{ok:false,n:'http, güvenli karşılığı yok'}}let x=await dVid(v,u,false);if(!x.ok&&YERLI&&!/^kod/.test(x.n))x=await dVid(v,u,true);return x}
+function dVid(v,u,ters,sure=13000){return new Promise(r=>{let h=null,bas=null;const son=(ok,n)=>{clearTimeout(z);v.ontimeupdate=v.onerror=null;h?.destroy();h=null;v.pause();v.removeAttribute('src');v.load();r({ok,n})};
+ let izin=true;const z=setTimeout(()=>son(false,izin?'yanıt yok':'telefon başlatmadı'),sure),cal=()=>v.play().catch(e=>{if(e.name==='NotAllowedError')izin=false}),yerli=()=>{v.src=u;cal()};
  v.muted=true;v.onerror=()=>{if(!h&&v.getAttribute('src'))son(false,'yayın kapalı')};v.ontimeupdate=()=>{bas??=v.currentTime;if(v.currentTime-bas>.4)son(true,'')};
  if(window.Hls&&Hls.isSupported()&&(!YERLI||/dygdigital|(ciner|dogus|demiroren|tv8|tv100)-live/.test(u)===ters)){h=new Hls({capLevelToPlayerSize:true,maxBufferLength:6});h.on(Hls.Events.MANIFEST_PARSED,cal);
   h.on(Hls.Events.ERROR,(_,e)=>{if(!e.fatal||!h)return;const k=e.response?.code||0;if(e.type===Hls.ErrorTypes.NETWORK_ERROR&&!k&&YERLI){h.destroy();h=null;yerli()}else son(false,k?'kod '+k:'izin vermiyor')});h.loadSource(u);h.attachMedia(v)}else yerli()})}
@@ -640,12 +642,12 @@ async function xtream(x,eski){const q=`username=${encodeURIComponent(x.u)}&passw
   if(!kanallar.length)throw Error('bos');const l={id,ad:eski?.ad||ad,x,kanallar,epg:`${x.s}/xmltv.php?${q}`};eski?listeler.splice(listeler.indexOf(eski),1,l):listeler.push(l);await listeKaydet();hzCiz();$('fx').reset();xDurum('');akisYukle();grup='L:'+id;$('ara').value='';git('C');$('chips').scrollLeft=0}
  catch(e){xDurum({giris:'Kullanıcı adı veya şifre kabul edilmedi.',bitti:'Bu aboneliğin süresi dolmuş ya da hesap kapalı.',bos:'Giriş oldu ama canlı kanal bulunamadı.'}[e.message]||(/^kod/.test(e.message)?`Sunucu yanıt vermedi (${e.message}).`:'Sunucuya bağlanılamadı. Adres yanlış olabilir ya da sunucu tarayıcıdan girişe izin vermiyor. Sağlayıcından M3U dosyası iste.'),'bad');if(eski)git('L')}}
 $('fx').onsubmit=e=>{e.preventDefault();let a=$('xS').value.trim();const u=$('xU').value.trim(),p=$('xP').value;if(!a||!u||!p)return xDurum('Üç alanı da doldur.','bad');if(!/^https?:\/\//i.test(a))a='https://'+a;let h;try{h=new URL(a)}catch{return xDurum('Sunucu adresi hatalı.','bad')}
- if(h.protocol==='http:'&&location.protocol==='https:')return xDurum('Sunucu http ile başlıyor, tarayıcı bunu engelliyor. Sağlayıcından https adresi iste.','bad');xtream({s:h.origin,u,p},listeler.find(l=>l.x&&l.x.s===h.origin&&l.x.u===u))};
+ h=new URL(guvenli(h.href));xtream({s:h.origin,u,p},listeler.find(l=>l.x&&l.x.s===h.origin&&l.x.u===u))};
 async function listeKaydet(){topla();listelerCiz();bilgi();await depo.yaz('listeler',listeler.map(l=>({...l,kanallar:l.kanallar.map(({k,ad,g,u,tid,e,l})=>({k,ad,g,u,tid,e,l}))})))}
 function gizliCiz(){const n=Object.keys(kapali).length;$('gz').hidden=!n;$('gzN').textContent=`${n} kanal açılmadığı için gizlendi. 12 saat sonra kendiliğinden geri gelir.`}
 $('gzB').onclick=()=>{kapali={};dog={};yaz('kapali3',kapali);yaz('dog',dog);topla();gizliCiz();git('C');tara()};
 function listelerCiz(){$('lists').innerHTML=listeler.map(l=>`<div class="li"><div><b>${esc(l.ad)}</b><small>${l.kanallar.length} kanal</small></div>${l.url||l.x?`<button class="b" data-y="${l.id}">Yenile</button>`:''}<button class="b" data-s="${l.id}">Sil</button></div>`).join('')}
-async function linkten(u,ad){durum('Liste indiriliyor');try{const r=await fetch(u);if(!r.ok)throw 0;await listeEkle(await r.text(),ad,u)}catch{durum(location.protocol==='https:'&&/^http:/i.test(u)?'Bağlantı http olduğu için tarayıcı indirmiyor. Listeyi dosya olarak indirip "Dosya seç" ile ekle.':'Liste bağlantıdan alınamadı. Sağlayıcın engelliyor olabilir. Listeyi dosya olarak indirip "Dosya seç" ile ekle.','bad')}}
+async function linkten(u,ad){u=guvenli(u);durum('Liste indiriliyor');try{const r=await fetch(u);if(!r.ok)throw 0;await listeEkle(await r.text(),ad,u)}catch{durum(location.protocol==='https:'&&/^http:/i.test(u)?'Bağlantı http olduğu için tarayıcı indirmiyor. Listeyi dosya olarak indirip "Dosya seç" ile ekle.':'Liste bağlantıdan alınamadı. Sağlayıcın engelliyor olabilir. Listeyi dosya olarak indirip "Dosya seç" ile ekle.','bad')}}
 $('fm').onsubmit=e=>{e.preventDefault();const u=$('mUrl').value.trim();if(!/^https?:\/\//i.test(u))return durum('Önce liste bağlantısını yaz.','bad');linkten(u,$('mName').value.trim())};
 $('mFileB').onclick=()=>$('mFile').click();
 $('mFile').onchange=async e=>{const fs=[...e.target.files],ad=$('mName').value.trim();for(const f of fs)await listeEkle(await f.text(),fs.length===1&&ad||f.name.replace(/(\.(m3u8?|txt))+$/i,''));e.target.value=''};
