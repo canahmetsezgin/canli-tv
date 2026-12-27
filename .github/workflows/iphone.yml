@@ -10,7 +10,11 @@ concurrency:
   cancel-in-progress: true
 jobs:
   derle:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-15, macos-26, macos-15-intel]
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 50
     defaults:
       run:
@@ -41,7 +45,7 @@ jobs:
           (cd build && zip -qry ../CanliTV.ipa Payload)
       - uses: actions/upload-artifact@v4
         with:
-          name: CanliTV-iPhone
+          name: CanliTV-iPhone-${{ matrix.mac }}
           path: iphone/CanliTV.ipa
           if-no-files-found: error
       - name: Simülatörde ekran görüntüsü al

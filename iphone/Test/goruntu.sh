@@ -2,9 +2,9 @@
 # Uygulamayı simülatörde açar ve ekran görüntülerini günlüğe base64 olarak yazar.
 set -e
 xcodebuild -workspace CanliTV.xcworkspace -scheme CanliTV -configuration Debug -sdk iphonesimulator \
-  -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build \
+  -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=$(uname -m) CODE_SIGNING_ALLOWED=NO build \
   | grep -E "error|BUILD" | sort -u
-CIHAZ=$(xcrun simctl list devices available | grep -E "iPhone 16 \(" | head -1 | grep -oE "[0-9A-F-]{36}")
+CIHAZ=$(xcrun simctl list devices available | grep -E "iPhone 1[67]( Pro)? \(" | head -1 | grep -oE "[0-9A-F-]{36}")
 xcrun simctl boot "$CIHAZ"
 xcrun simctl bootstatus "$CIHAZ" -b > /dev/null
 xcrun simctl install "$CIHAZ" build/Build/Products/Debug-iphonesimulator/CanliTV.app
