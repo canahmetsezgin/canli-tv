@@ -120,6 +120,10 @@ kbd{background:var(--up);border:1px solid var(--line);border-radius:4px;padding:
 #keys .on{color:var(--ink)}#keys .on::before{opacity:1}#keys .on{background:var(--up)}
 #kF{--c:var(--k)!important}#kG{--c:var(--y)!important}#kM{--c:var(--s)!important}#kL{--c:var(--m)!important}
 
+#dene{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;flex-direction:column;gap:10px;padding:calc(14px + env(safe-area-inset-top)) 14px env(safe-area-inset-bottom)}
+.dust{display:flex;align-items:center;justify-content:space-between;gap:10px}.dust h2{margin:0;font-size:21px}#dene>.bar{flex:none;height:5px}#dOz{margin:0;font-size:16px}#dene .two{flex:none}
+#dEk{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;flex:none;max-width:760px}#dEk>div{position:relative;aspect-ratio:16/9;min-height:72px;background:#000;border-radius:4px;overflow:hidden}#dEk video,#dEk iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#dEk span{position:absolute;left:0;right:0;bottom:0;background:#000b;font-size:13px;padding:1px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dLis h3{margin:12px 0 2px;font-size:17px}#dLis div{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}#dLis small{color:var(--dim);font-size:14px;text-align:right}#dLis .h{color:#ff9a8f}#dLis .i{color:#7fe0a3}
 dialog{background:var(--pan);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:20px;width:min(520px,calc(100vw - 32px));max-height:80dvh;overflow:auto}
 dialog::backdrop{background:#000a}dialog h2{margin:0 0 4px;font-size:22px;line-height:1.2}dialog p{margin:0 0 12px}dialog .t{color:var(--s);font-weight:600}
 
@@ -166,7 +170,7 @@ body.wide #info{align-content:center}body.wide #ctl{grid-column:1/-1;grid-row:3;
 
 <main id="panel">
   <div class="view" id="vList">
-    <div class="top"><input id="ara" class="f" type="search" placeholder="Kanal ya da program ara" aria-label="Kanal ya da program ara" autocomplete="off"></div>
+    <div class="top"><input id="ara" class="f" type="search" placeholder="Kanal ya da program ara" aria-label="Kanal ya da program ara" autocomplete="off"><button class="b p" id="dAc">Dene</button></div>
     <div class="chips" id="chips"></div>
     <div class="scr" id="list"></div>
   </div>
@@ -201,6 +205,14 @@ body.wide #info{align-content:center}body.wide #ctl{grid-column:1/-1;grid-row:3;
 <nav id="keys" aria-label="Bölümler">
   <button id="kC" class="on">Kanallar</button><button id="kF">Favoriler</button><button id="kG">Yayın akışı</button><button id="kM">Çoklu</button><button id="kL">Listelerim</button>
 </nav>
+<section id="dene" role="dialog" aria-label="Kanal denemesi" hidden>
+  <div class="dust"><h2 id="dBas">Kanallar deneniyor</h2><button class="b" id="dKap">Kapat</button></div>
+  <div class="bar"><i id="dBar" style="width:0"></i></div>
+  <p id="dOz" role="status"></p>
+  <div id="dEk"><div><video playsinline muted></video><span></span></div><div><video playsinline muted></video><span></span></div><div id="dYt"><span></span></div></div>
+  <div class="two" id="dBit" hidden><button class="b p" id="dKop">Sonucu kopyala</button><button class="b" id="dYine">Yeniden dene</button></div>
+  <div class="scr" id="dLis"></div>
+</section>
 <dialog id="dlg"></dialog>
 
 <script>/* hls.js 1.7.4, Apache-2.0 */
@@ -375,12 +387,46 @@ function oynat(c,i=etkin,yine=0){const y=yuvalar[i];if(!c||!y)return;y.yine=yine
 const videoDene=u=>new Promise(r=>{const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.style.cssText='position:fixed;width:2px;height:2px;left:0;bottom:0;opacity:.01;pointer-events:none';
  const b=x=>{clearTimeout(z);v.onerror=v.onloadeddata=v.onplaying=null;v.pause();v.removeAttribute('src');v.load();v.remove();r(x)},z=setTimeout(()=>b(false),12000);v.onerror=()=>b(false);v.onloadeddata=v.onplaying=()=>b(true);document.body.append(v);v.src=u;v.play().catch(()=>{})});
 async function adresDene(u){try{for(let i=0;i<2;i++){const r=await fetch(u,{signal:AbortSignal.timeout(10000)});if(!r.ok)return false;const m=await r.text();if(!m.includes('#EXTM3U'))return false;if(!m.includes('#EXT-X-STREAM-INF'))return true;u=new URL(m.split(/\r?\n/).find(x=>x.trim()&&x[0]!=='#').trim(),r.url||u).href}return true}catch{return YERLI?videoDene(u):false}}
-let taraniyor=false;async function tara(){if(taraniyor||navigator.onLine===false)return;taraniyor=true;const is=HAZIR.filter(c=>(c.u||DENE[c.k])&&!gizli(c)),kotu=[];let iyi=0;const q=[...is];
+let dTur=0,taraniyor=false;async function tara(){if(taraniyor||dTur||navigator.onLine===false)return;taraniyor=true;const is=HAZIR.filter(c=>(c.u||DENE[c.k])&&!gizli(c)),kotu=[];let iyi=0;const q=[...is];
  await Promise.all([0,1,2].map(async()=>{let c;while(c=q.shift()){(await adresDene(c.u||DENE[c.k]))?iyi++:kotu.push(c)}}));taraniyor=false;
- if(iyi<8||document.hidden)return;/* bağlantı kötüyse hiçbir şey gizlenmez */
+ if(iyi<8||document.hidden||dTur)return;/* bağlantı kötüyse hiçbir şey gizlenmez */
  yaz('tarama',Date.now());const acik=new Set(yuvalar.map(y=>y.c?.k));for(const c of kotu){if(c.yt)dog[c.k]=Date.now();else if(!acik.has(c.k))kapali[c.k]=Date.now()}
  yaz('dog',dog);yaz('kapali',kapali);topla();gizliCiz();if(gorunum==='C'||gorunum==='F')listeCiz(true);bilgi()}
 setTimeout(()=>{if(Date.now()-al('tarama',0)>12*SAAT)tara()},4000);
+/* ---------- Dene düğmesi: her kanalı gerçekten oynatıp sonucu listeler ---------- */
+const bekle=ms=>new Promise(r=>setTimeout(r,ms));
+function dVideo(v,u){return new Promise(r=>{let h=null,bas=null;const son=(ok,n)=>{clearTimeout(z);v.ontimeupdate=v.onerror=null;h?.destroy();h=null;v.pause();v.removeAttribute('src');v.load();r({ok,n})};
+ let izin=true;const z=setTimeout(()=>son(false,izin?'yanıt yok':'telefon başlatmadı'),13000),cal=()=>v.play().catch(e=>{if(e.name==='NotAllowedError')izin=false}),yerli=()=>{v.src=u;cal()};
+ v.muted=true;v.onerror=()=>{if(!h&&v.getAttribute('src'))son(false,'yayın kapalı')};v.ontimeupdate=()=>{bas??=v.currentTime;if(v.currentTime-bas>.4)son(true,'')};
+ if(window.Hls&&Hls.isSupported()&&!(YERLI&&/dygdigital|(ciner|dogus|demiroren|tv8|tv100)-live/.test(u))){h=new Hls({capLevelToPlayerSize:true,maxBufferLength:6});h.on(Hls.Events.MANIFEST_PARSED,cal);
+  h.on(Hls.Events.ERROR,(_,e)=>{if(!e.fatal||!h)return;const k=e.response?.code||0;if(e.type===Hls.ErrorTypes.NETWORK_ERROR&&!k&&YERLI){h.destroy();h=null;yerli()}else son(false,k?'kod '+k:'izin vermiyor')});h.loadSource(u);h.attachMedia(v)}else yerli()})}
+let dP=null;
+async function dYt(c){const id=yayin[c.yt]?.id;if(!id)return{ok:false,n:'canlı yayın bulunamadı',b:1};let YT;try{YT=await ytApi()}catch{return{ok:false,n:'YouTube açılmadı',b:1}}
+ const b0=Date.now();return new Promise(r=>{const son=(ok,n,b)=>{clearTimeout(z);clearInterval(t);if(dP)dP.s=null;try{dP?.p.stopVideo()}catch{}r({ok,n,b})},z=setTimeout(()=>son(false,'YouTube başlatmadı',1),13000),t=setInterval(()=>{try{const v=dP.p.getVideoData?.()?.video_id;if((!v||v===id)&&Date.now()-b0>900&&dP.p.getPlayerState?.()===1)son(true,'YouTube')}catch{}},300);
+  if(dP?.hazir){dP.s=son;dP.p.mute();dP.p.loadVideoById(id);dP.p.playVideo();return}
+  $('dYt').querySelector('iframe')?.remove();const f=document.createElement('iframe');f.allow='autoplay; encrypted-media';f.referrerPolicy='strict-origin-when-cross-origin';f.title='YouTube denemesi';
+  f.src=`https://www.youtube.com/embed/${id}?enablejsapi=1&autoplay=1&mute=1&controls=0&playsinline=1&rel=0&hl=tr&origin=${encodeURIComponent(location.origin)}`;$('dYt').prepend(f);
+  const q=dP={s:son,hazir:false};q.p=new YT.Player(f,{events:{onReady(){q.hazir=true;q.p.mute();q.p.playVideo()},onError(e){q.s?.(false,'YouTube kod '+e.data)}}})})}
+let dSon=[];
+function dCiz(bitti,top){const a=dSon.filter(x=>x.ok),k=dSon.filter(x=>!x.ok),s=(x,c)=>`<div><span>${esc(x.c.ad)}</span><small class="${c}">${esc(x.n||'açılıyor')}</small></div>`;
+ $('dBar').style.width=dSon.length/top*100+'%';$('dOz').textContent=`${dSon.length} / ${top} denendi · ${a.length} açılıyor · ${k.length} açılmıyor`;$('dBas').textContent=bitti?'Deneme bitti':'Kanallar deneniyor';
+ $('dBit').hidden=!bitti;$('dEk').hidden=bitti;$('dLis').innerHTML=(k.length?`<h3>Açılmayanlar (${k.length})</h3>`+k.map(x=>s(x,'h')).join(''):'')+(a.length?`<h3>Açılanlar (${a.length})</h3>`+a.map(x=>s(x,'i')).join(''):'')}
+async function dBasla(){const no=dTur=Date.now(),dur=()=>dTur!==no,is=HAZIR.filter(c=>c.u||DENE[c.k]||c.yt),yq=[],q=[];let acikHat=2;dSon=[];for(const c of is)(c.u||DENE[c.k]?q:yq).push(c);
+ $('dene').hidden=false;yuvalar.forEach(y=>{y.dk=y.c;if(y.c)bosalt(y)});let kilit;navigator.wakeLock?.request('screen').then(k=>{kilit=k;if(dur())k.release()}).catch(()=>{});
+ if(yayinSoz)await yayinSoz;dCiz(false,is.length);
+ const ekle=x=>{if(dur())return;dSon.push(x);dCiz(false,is.length)},gorun=async()=>{while(document.hidden&&!dur())await bekle(500)};
+ const dene=async f=>{for(;;){await gorun();let g=false;const o=()=>{if(document.hidden)g=true};document.addEventListener('visibilitychange',o);const x=await f();document.removeEventListener('visibilitychange',o);if(!g||dur())return x}};
+ const kutu=$('dEk').children;
+ const hat=async i=>{let c;while(!dur()&&(c=q.shift())){kutu[i].lastElementChild.textContent=c.ad;const x=await dene(()=>dVideo(kutu[i].firstElementChild,c.u||DENE[c.k]));if(!x.ok&&c.yt){c.dh=x.n;yq.push(c)}else ekle({c,...x})}acikHat--};
+ const yt=async()=>{while(!dur()){const c=yq.shift();if(!c){if(!acikHat)return;await bekle(300);continue}kutu[2].lastElementChild.textContent=c.ad;const x=await dene(()=>dYt(c));ekle({c,...x,ytdan:1})}};
+ await Promise.all([hat(0),hat(1),yt()]);kilit?.release();if(dur())return;dTur=0;
+ if(dSon.filter(x=>x.ok).length>=8){const t=Date.now();for(const x of dSon){const k=x.c.k;if(x.ok){delete kapali[k];if(x.ytdan){if(DENE[k])dog[k]=t}else{delete dog[k];acildi[k]=1}}else if(!x.b)kapali[k]=t}
+  yaz('kapali',kapali);yaz('dog',dog);yaz('acildi',acildi);yaz('tarama',t)}
+ topla();gizliCiz();listeCiz(true);dCiz(true,is.length)}
+function dBitir(){dTur=0;$('dene').hidden=true;$('dYt').querySelector('iframe')?.remove();dP=null;topla();listeCiz(true);yuvalar.forEach((y,i)=>{const c=y.dk;y.dk=null;if(c&&!y.c)oynat(sira.get(c.k)||kanallar[0],i)})}
+$('dAc').onclick=$('dYine').onclick=dBasla;$('dKap').onclick=dBitir;
+$('dKop').onclick=async()=>{const a=dSon.filter(x=>x.ok),k=dSon.filter(x=>!x.ok),m=`AÇILMAYAN (${k.length}): ${k.map(x=>`${x.c.ad} [${x.c.dh?x.c.dh+' / ':''}${x.n}]`).join(', ')}\n\nAÇILAN (${a.length}): ${a.map(x=>x.c.ad+(x.n?' ['+x.n+']':'')).join(', ')}`;
+ try{await navigator.clipboard.writeText(m);$('dKop').textContent='Kopyalandı'}catch{const t=document.createElement('textarea');t.className='f';t.value=m;$('dLis').prepend(t);t.select()}setTimeout(()=>$('dKop').textContent='Sonucu kopyala',2500)};
 function sec(i){etkin=i;yuvalar.forEach((y,j)=>y.d.classList.toggle('on',j===i));sesAyar();bilgi();kalite();isaretle()}
 function sesAyar(){yuvalar.forEach((y,j)=>{y.v.muted=j!==etkin||sessiz;try{y.v.volume=ses}catch{}if(y.yt)try{y.v.muted?y.yt.mute():y.yt.unMute();y.yt.setVolume(Math.round(ses*100))}catch{}});sesCiz()}
 function sesCiz(){const kapali=sessiz||ses==0;$('vol').value=kapali?0:ses;$('cMute').innerHTML='<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/>'+(kapali?'<path d="M17 9l5 6M22 9l-5 6"/>':'<path d="M17 8.500a5 5 0 0 1 0 7M19.500 6a9 9 0 0 1 0 12"/>')+'</svg>';if(!sessiz)$('unm').hidden=true}
