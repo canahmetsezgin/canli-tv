@@ -9,10 +9,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          sudo gem install cocoapods --no-document > /dev/null
-          pod spec cat MobileVLCKit --version=3.6.0 --allow-root > spec.json || pod spec cat MobileVLCKit > spec.json
-          cat spec.json | head -40
+          M=$(printf MobileVLCKit | md5sum); P="${M:0:1}/${M:1:1}/${M:2:1}"
+          curl -fsSL "https://cdn.cocoapods.org/Specs/$P/MobileVLCKit/3.6.0/MobileVLCKit.podspec.json" -o spec.json
+          cat spec.json
           URL=$(python3 -c "import json;print(json.load(open('spec.json'))['source']['http'])")
-          curl -fsSL "$URL" -o v.tar.xz && tar xf v.tar.xz
-          H=$(find . -path '*ios-arm64*' -name VLCMediaPlayer.h | grep -v simulator | head -1); D=$(dirname "$H"); ls "$D"
-          for f in VLCMediaPlayer VLCRendererDiscoverer VLCRendererItem VLCAudio; do echo "== $f"; sed '/\/\*/,/\*\//d' "$D/$f.h" | grep -vE '^\s*(//.*)?$'; done
+          curl -fsSL "$URL" -o v.tar.xz; tar xf v.tar.xz
+          H=$(find . -name VLCMediaPlayer.h | head -1); D=$(dirname "$H"); ls "$D"
+          for f in VLCMediaPlayer VLCRendererDiscoverer VLCRendererItem VLCAudio; do echo "== $f"; cat "$D/$f.h"; done
